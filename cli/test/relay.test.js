@@ -215,6 +215,44 @@ test('with the punch made to fail and a relay that is down, the drop says the re
   assert.doesNotMatch(failed.message, /--relay=<key>/, 'not told to pass what it passed')
   const hint = r.tx.find((e) => e.event === 'warning' && e.kind === 'holepunch-failed')
   assert.match(hint.message, /Trying the relay/)
+  // The side without --relay: its peer named one, so it is not told to pass
+  // --relay "at either end" (docs/trials/20261125T0147Z), but that the
+  // peer's relay was tried and nothing came through it.
+  const rxFailed = one(r.rx, 'failed')
+  assert.equal(rxFailed.code, 'ERR_NO_PEER', r.output())
+  assert.ok(rxFailed.peerRelays > 0, `the receiver saw the peer name its relay\n${r.output()}`)
+  assert.match(rxFailed.message, /The peer named a relay of its own, and a connection through it never reached this side/)
+  assert.doesNotMatch(rxFailed.message, /run the drop again with --relay=<key>/, 'not told to give what the peer already gave')
+})
+
+test('a timeout says when every candidate came through a relay and none failed the code, instead of blaming the handshake', () => {
+  const relayedOnly = timeoutError('looking for a peer', 1000, 10, 0, { relay: true, relayAttempts: 20, relayedCandidates: 10, counted: 0 })
+  assert.equal(relayedOnly.code, 'ERR_NO_HANDSHAKE', 'the code is the contract, and stays')
+  assert.match(relayedOnly.message, /10 connection\(s\) came through a relay, and each closed before the readiness handshake/)
+  assert.match(relayedOnly.message, /The code is not the problem/)
+  assert.doesNotMatch(relayedOnly.message, /application-layer failure/)
+  assert.equal(/** @type {any} */ (relayedOnly).relayedCandidates, 10)
+  // Any candidate that failed the code check, or any that was direct, and
+  // the handshake is worth looking at after all: the old sentence.
+  for (const punch of [
+    { relay: true, relayAttempts: 20, relayedCandidates: 10, counted: 1 },
+    { relay: true, relayAttempts: 20, relayedCandidates: 9, counted: 0 },
+    { relayedCandidates: 0, counted: 0 }
+  ]) {
+    const err = timeoutError('looking for a peer', 1000, 10, 0, punch)
+    assert.match(err.message, /none completed the readiness handshake/, JSON.stringify(punch))
+  }
+})
+
+test('a timeout on the side without --relay does not advise --relay when the peer named one', () => {
+  for (const [refused, failed] of [[0, 46], [3, 0]]) {
+    const peerGave = timeoutError('waiting for a peer', 1000, 0, refused, { failed, peerRelays: 2 })
+    assert.match(peerGave.message, /The peer named a relay of its own/, `refused ${refused}, failed ${failed}`)
+    assert.doesNotMatch(peerGave.message, /run the drop again with --relay=<key>/)
+    assert.equal(/** @type {any} */ (peerGave).peerRelays, 2)
+    const noneGiven = timeoutError('waiting for a peer', 1000, 0, refused, { failed })
+    assert.match(noneGiven.message, /run the drop again with --relay=<key> at either end/, 'with no relay anywhere, the advice stands')
+  }
 })
 
 for (const [who, senderRelay, receiverRelay] of /** @type {Array<[string, boolean, boolean]>} */ ([['the sender', true, false], ['the receiver', false, true]])) {

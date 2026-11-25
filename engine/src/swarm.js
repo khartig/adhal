@@ -252,7 +252,7 @@ function createSwarm (options = {}) {
   swarm.on('connection', (socket) => { socket.on('error', () => {}) })
 
   watchRefusedPunches(swarm)
-  if (refusePeerRelay) refusePeerRelays(swarm)
+  watchPeerRelays(swarm, { refuse: refusePeerRelay })
   // Last, so that it wraps the other two: it tells a relay dial by the
   // options it was called with, and refusePeerRelays adds some.
   watchRelayDials(swarm)
@@ -553,22 +553,59 @@ function onRefusedPunch (swarm, fn) {
 //
 // The dialing half (a dialed side naming a relay) is installed but never
 // arises between two Adhal peers: a dialed Adhal side names none.
+//
+// THE SAME HOOK OBSERVES, ON EVERY SWARM. Without --refuse-peer-relay it
+// changes nothing and only counts the relays peers named, so a drop that
+// times out can tell "no relay was tried" from "the peer's relay was
+// tried and nothing came through it" (timeoutMessage). Before this, the
+// side without --relay advised passing --relay at either end, when the
+// other end already had (docs/trials/20261125T0147Z). Observing fails
+// open: if the hook is missing, nothing is counted and the advice is what
+// it was. Refusing still fails closed.
 
 /** @type {WeakMap<object, { count: number, listeners: Set<(refused: number) => void> }>} */
 const peerRelayRefusals = new WeakMap()
 
+/** @type {WeakMap<object, { count: number }>} relays peers named, refused or not */
+const peerRelayOffers = new WeakMap()
+
+/**
+ * How many times a peer has named a relay in its handshake with `swarm`
+ * so far, or null if this swarm cannot tell (a swarm createSwarm did not
+ * make, or a hyperdht without the hook).
+ * @param {any} swarm
+ * @returns {number | null}
+ */
+function peerRelayOffersOf (swarm) {
+  const state = peerRelayOffers.get(swarm)
+  return state ? state.count : null
+}
+
 /** @param {any} swarm */
 function refusePeerRelays (swarm) {
+  watchPeerRelays(swarm, { refuse: true })
+}
+
+/**
+ * @param {any} swarm
+ * @param {{ refuse: boolean }} options
+ */
+function watchPeerRelays (swarm, { refuse }) {
   const dht = swarm && swarm.dht
   const server = swarm && swarm.server
   if (!dht || typeof dht.connect !== 'function' || !server ||
       typeof server.createHandshake !== 'function' ||
       typeof NoiseWrap !== 'function' || typeof NoiseWrap.prototype.recv !== 'function') {
     // Fail closed: a refusal that silently does nothing is worse than none.
-    throw new Error('refusePeerRelay: this hyperdht has no handshake hook to refuse a peer\'s relay with')
+    if (refuse) throw new Error('refusePeerRelay: this hyperdht has no handshake hook to refuse a peer\'s relay with')
+    return
   }
-  const state = { count: 0, listeners: new Set() }
-  peerRelayRefusals.set(swarm, state)
+  // Installed once per swarm. refusePeerRelays on a swarm that already
+  // observes turns refusing on rather than wrapping the handshake twice.
+  if (refuse) peerRelayRefusals.set(swarm, { count: 0, listeners: new Set() })
+  if (peerRelayOffers.has(swarm)) return
+  const offers = { count: 0 }
+  peerRelayOffers.set(swarm, offers)
 
   /** @param {any} keyPair @param {any} remotePublicKey */
   const createHandshake = (keyPair, remotePublicKey) => {
@@ -577,9 +614,13 @@ function refusePeerRelays (swarm) {
     handshake.recv = (/** @type {any} */ buf) => {
       const payload = recv(buf)
       if (payload && payload.relayThrough) {
-        payload.relayThrough = null
-        state.count++
-        for (const fn of state.listeners) fn(state.count)
+        offers.count++
+        const state = peerRelayRefusals.get(swarm)
+        if (state) {
+          payload.relayThrough = null
+          state.count++
+          for (const fn of state.listeners) fn(state.count)
+        }
       }
       return payload
     }
@@ -677,11 +718,20 @@ function keepRefreshing (discovery, isSettled, interval = REFRESH_INTERVAL) {
 // candidates means the DHT and the punch both worked and the handshake did
 // not -- a completely different investigation, and the one that actually
 // cost a debugging session.
-function timeoutMessage (phase, timeout, candidates, refused = 0, { failed = 0, relay = false, relayAttempts = 0, relayCapped = false } = {}) {
+function timeoutMessage (phase, timeout, candidates, refused = 0, { failed = 0, relay = false, relayAttempts = 0, relayCapped = false, peerRelays = 0, relayedCandidates = 0, counted = 0 } = {}) {
   const head = `timed out after ${timeout}ms ${phase}: no peer ever connected. `
   // How a relay is given, for the advice below. Named for the CLI, which
   // is where these messages are read.
   const giveRelay = 'A relay can connect this pair: run the drop again with --relay=<key> at either end'
+  // THE PEER ALREADY GAVE ONE. This side passed no --relay, but a peer named
+  // its own in the handshake, and hyperdht followed it (watchPeerRelays).
+  // Advising --relay "at either end" here sent people to fix what was not
+  // broken (docs/trials/20261125T0147Z): the relay was tried, and nothing
+  // came through it to this side.
+  const peerRelayTried = !relay && peerRelays > 0
+  const peerRelayNote = 'The peer named a relay of its own, and a connection through it never reached this side. ' +
+    'Check that the relay is running, and reachable from this side as well as the peer\'s: ' +
+    'this side uses it without a --relay of its own'
   // All checked before the advice about the code, which would be wrong
   // here: a peer was found, and the punch to it did not connect.
   if (candidates === 0 && relay && relayAttempts > 0 && (refused > 0 || failed > 0)) {
@@ -698,17 +748,30 @@ function timeoutMessage (phase, timeout, candidates, refused = 0, { failed = 0, 
     return head +
       `hyperdht refused ${refused} hole punch(es), because this side's NAT and the peer's are both ` +
       'randomized, which a VPN at both ends usually causes. No direct connection is possible ' +
-      `between two randomized NATs. ${relay ? 'Turn' : `${giveRelay}, or turn`} the VPN off at one end`
+      'between two randomized NATs. ' +
+      (peerRelayTried ? peerRelayNote : `${relay ? 'Turn' : `${giveRelay}, or turn`} the VPN off at one end`)
   }
   if (candidates === 0 && failed > 0) {
     return head +
       `A peer was found, but ${failed} hole punch(es) to it failed, so this path did not connect directly` +
-      (relay ? '' : `. ${giveRelay}`)
+      (relay ? '' : `. ${peerRelayTried ? peerRelayNote : giveRelay}`)
   }
   if (candidates === 0) {
     return `timed out after ${timeout}ms ${phase}: no peer ever connected ` +
       '(check both sides are using the same code, and that the other side ' +
       'has printed its "announced" line)'
+  }
+  // EVERY CANDIDATE CAME THROUGH A RELAY, AND NONE FAILED THE CODE. The
+  // generic sentence below blames the handshake, which is wrong here: the
+  // connections closed before a HELLO or a REPLY could be judged, and in
+  // the relayed runs of 2026-11-13 and 2026-11-24 the peer's side never
+  // saw them at all (docs/trials/20261125T0147Z).
+  if (relayedCandidates > 0 && relayedCandidates === candidates && counted === 0) {
+    return `timed out after ${timeout}ms ${phase}: ${candidates} connection(s) came through a relay, and each ` +
+      'closed before the readiness handshake, so none could prove the code. The code is not the problem: ' +
+      'no candidate failed the code check. A relayed connection that closes this early may never have ' +
+      'reached the peer: if its log shows no connection, check that the relay is running, and reachable ' +
+      'from both sides'
   }
   return `timed out after ${timeout}ms ${phase}: ${candidates} peer(s) connected ` +
     'but none completed the readiness handshake -- discovery and hole punching ' +
@@ -728,17 +791,20 @@ function timeoutMessage (phase, timeout, candidates, refused = 0, { failed = 0, 
  * @param {number} timeout
  * @param {number} candidates
  * @param {number} [refused] hole punches hyperdht refused (HOLEPUNCH_REFUSED)
- * @param {{ failed?: number, relay?: boolean, relayAttempts?: number, relayCapped?: boolean }} [punch]
+ * @param {{ failed?: number, relay?: boolean, relayAttempts?: number, relayCapped?: boolean, peerRelays?: number, relayedCandidates?: number, counted?: number }} [punch]
  *   `failed` hole punches that failed otherwise (HOLEPUNCH_FAILED);
  *   `relay` whether this side had a relay; `relayAttempts` dials made
- *   through it; `relayCapped` whether they reached MAX_RELAY_ATTEMPTS
+ *   through it; `relayCapped` whether they reached MAX_RELAY_ATTEMPTS;
+ *   `peerRelays` how many times a peer named a relay of its own;
+ *   `relayedCandidates` candidates that came through a relay; `counted`
+ *   candidates that failed the code check (attempts.js)
  *
  * Still ERR_NO_PEER when punches were refused or failed: nothing
  * connected, which is what that code means. `holepunchRefused`,
  * `holepunchFailed`, and `relayAttempts` are what say why.
  */
 function timeoutError (phase, timeout, candidates, refused = 0, punch = {}) {
-  const { failed = 0, relayAttempts = 0, relayCapped = false } = punch
+  const { failed = 0, relayAttempts = 0, relayCapped = false, peerRelays = 0, relayedCandidates = 0 } = punch
   return new TransferError(
     candidates === 0 ? 'ERR_NO_PEER' : 'ERR_NO_HANDSHAKE',
     timeoutMessage(phase, timeout, candidates, refused, punch),
@@ -748,7 +814,9 @@ function timeoutError (phase, timeout, candidates, refused = 0, punch = {}) {
       ...(refused > 0 ? { holepunchRefused: refused } : {}),
       ...(failed > 0 ? { holepunchFailed: failed } : {}),
       ...(relayAttempts > 0 ? { relayAttempts } : {}),
-      ...(relayCapped ? { relayCapped } : {})
+      ...(relayCapped ? { relayCapped } : {}),
+      ...(peerRelays > 0 ? { peerRelays } : {}),
+      ...(relayedCandidates > 0 ? { relayedCandidates } : {})
     }
   )
 }
@@ -1018,9 +1086,21 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
     // Dials through this side's relay before this join, so the timeout
     // counts only its own.
     const relayAttemptsBefore = relayAttemptsOf(swarm)
+    // And the relays peers named, and the code-check failures, during it.
+    const peerRelaysBefore = peerRelayOffersOf(swarm) ?? 0
+    const countedBefore = attemptCap.attempts
+    let relayedCandidates = 0
     const punchSummary = () => {
       const now = relayAttemptsOf(swarm)
-      return { failed, relay: now !== null, relayAttempts: now === null ? 0 : now - /** @type {number} */ (relayAttemptsBefore), relayCapped: relayCapReached(swarm) }
+      return {
+        failed,
+        relay: now !== null,
+        relayAttempts: now === null ? 0 : now - /** @type {number} */ (relayAttemptsBefore),
+        relayCapped: relayCapReached(swarm),
+        peerRelays: (peerRelayOffersOf(swarm) ?? 0) - peerRelaysBefore,
+        relayedCandidates,
+        counted: attemptCap.attempts - countedBefore
+      }
     }
 
     const stopListening = () => {
@@ -1064,6 +1144,7 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
       if (!listening) return
       if (paired && samePeer(peerInfo, paired)) return
       candidates++
+      if (isRelayed(socket)) relayedCandidates++
       if (!paired && onCandidate) onCandidate(peerInfo)
 
       // SECTION 3.2 TRAP #1, AND THE LINE THAT SATISFIES IT. Constructing
@@ -1365,9 +1446,21 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
     // Dials through this side's relay before this join, so the timeout
     // counts only its own.
     const relayAttemptsBefore = relayAttemptsOf(swarm)
+    // And the relays peers named, and the code-check failures, during it.
+    const peerRelaysBefore = peerRelayOffersOf(swarm) ?? 0
+    const countedBefore = attemptCap.attempts
+    let relayedCandidates = 0
     const punchSummary = () => {
       const now = relayAttemptsOf(swarm)
-      return { failed, relay: now !== null, relayAttempts: now === null ? 0 : now - /** @type {number} */ (relayAttemptsBefore), relayCapped: relayCapReached(swarm) }
+      return {
+        failed,
+        relay: now !== null,
+        relayAttempts: now === null ? 0 : now - /** @type {number} */ (relayAttemptsBefore),
+        relayCapped: relayCapReached(swarm),
+        peerRelays: (peerRelayOffersOf(swarm) ?? 0) - peerRelaysBefore,
+        relayedCandidates,
+        counted: attemptCap.attempts - countedBefore
+      }
     }
 
     const stopListening = () => {
@@ -1408,6 +1501,7 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
       if (!listening) return
       if (paired && samePeer(peerInfo, paired)) return
       candidates++
+      if (isRelayed(socket)) relayedCandidates++
       if (!paired && onCandidate) onCandidate(peerInfo)
 
       // A connection can fail between the 'connection' event and the
@@ -1678,4 +1772,4 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
 // timeoutMessage is exported for tests: asserting both of its branches
 // end to end would mean racing a real peer against a real timeout, which
 // is exactly the kind of timing-dependent test that fails only under load.
-module.exports = { createSwarm, refusePeerRelays, onPeerRelayRefused, isRelayed, relayOf, relayAttemptsOf, onRelayCapReached, relayCapReached, MAX_RELAY_ATTEMPTS, onFailedPunch, acceptOnce, connectOnce, connectionStats, addressKind, timeoutMessage, timeoutError, HOLEPUNCH_REFUSED, HANDSHAKE_TIMEOUT_MS, UNANSWERED_CONNECTION_MS }
+module.exports = { createSwarm, refusePeerRelays, onPeerRelayRefused, peerRelayOffersOf, isRelayed, relayOf, relayAttemptsOf, onRelayCapReached, relayCapReached, MAX_RELAY_ATTEMPTS, onFailedPunch, acceptOnce, connectOnce, connectionStats, addressKind, timeoutMessage, timeoutError, HOLEPUNCH_REFUSED, HANDSHAKE_TIMEOUT_MS, UNANSWERED_CONNECTION_MS }
