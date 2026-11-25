@@ -78,11 +78,12 @@ What to know before using it:
 Not built yet: LAN discovery. The optional relay is **experimental**:
 `--relay=<key>` connects through a relay you name when a direct
 connection fails. All six of its merge gates are met
-([`THREAT-MODEL.md`](docs/THREAT-MODEL.md) §8), but one problem seen on
-real networks is still open, so do not rely on it yet.
+([`THREAT-MODEL.md`](docs/THREAT-MODEL.md) §8), but two problems seen on
+real networks are still open, so do not rely on it yet.
 Any blind-relay works, Pear's `pear blind-relay start` included. A relay
 host with its own limits, for a group to run itself, is a separate
-project: [sluice](https://github.com/khartig/sluice).
+project: [sluice](https://github.com/khartig/sluice). What any relay host
+needs from Adhal is in [`docs/RELAY-HOSTS.md`](docs/RELAY-HOSTS.md).
 See the [roadmap](docs/IMPLEMENTATION-PLAN.md). For scripts, `ad-hal-receive
 --stdout` writes the file to stdout, and `--json` reports a drop as one
 JSON event per line: [`docs/CLI-CONTRACT.md`](docs/CLI-CONTRACT.md).

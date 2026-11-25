@@ -1,0 +1,181 @@
+# Relay hosts: what Adhal needs from one
+
+For anyone building or running a relay host for Adhal, and in particular
+for [sluice](https://github.com/khartig/sluice), the relay host developed
+alongside Adhal as a separate project. Adhal itself never depends on a
+particular relay ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) §3).
+This document is what a host has to do to work with it, what has been
+measured, and what is still unknown.
+
+Each fact is marked **verified** (checked in code, a test, or a measured
+run, with where) or **to check** (believed, not yet shown). As of
+2026-11-25.
+
+## 1. The contract: speak blind-relay over hyperdht
+
+Adhal's `--relay=<key>` takes the relay's 32-byte public key, as 64 hex
+characters or 52 of z-base-32, and nothing else (`parseRelayKey` in
+`engine/src/relay-key.js`). hyperdht does the rest. A host is
+wire-compatible with Adhal if it is wire-compatible with Pear's
+`pear blind-relay start`:
+
+- **A hyperdht server listening on a stable key pair.** Clients reach it
+  with `dht.connect(relayKey)`. Pear derives its key from the platform
+  corestore, so it survives restarts; a host should keep its key pair
+  across restarts too, or every user's `--relay=` breaks.
+- **blind-relay's `Server`** on each accepted connection, unchanged:
+  `new BlindRelay.Server({ createStream })` with
+  `createStream: (opts) => dht.createRawStream({ ...opts, framed: true })`,
+  then `server.accept(socket, { id: socket.remotePublicKey })` per
+  connection. **Verified:** `cli/test-helpers/relay.js` (`startRelay`)
+  does exactly this and every relay test in `cli/test/relay.test.js` runs
+  against it. The `id` must be the client's key: hyperdht's client opens
+  its blind-relay channel with it.
+- **The version:** Adhal's lockfile has blind-relay 1.6.1 (hyperdht
+  6.36.0's dependency); Pear 3.6.0 bundles `^1.6.1`. A host should use
+  the same major version.
+
+Nothing in Adhal changes for a different host. **Verified** on real
+networks with Pear's relay (2026-11-13 and 2026-11-24 trials, below), and
+on a testnet with the Node host above.
+
+## 2. How Adhal uses a relay
+
+These shape every limit a host sets. All **verified** in
+`engine/src/swarm.js` and `cli/test/relay.test.js` unless marked.
+
+- **Only after a failed hole punch.** A drop that can connect directly
+  never contacts the relay (THREAT-MODEL §8, gate 6). A host sees only
+  the pairs that need it.
+- **One side naming the relay is enough.** The other side follows the
+  relay its peer names in the handshake, unless it passed
+  `--refuse-peer-relay`. So both sides' addresses reach the host, though
+  only one user chose it. (Pear's own documentation says both peers need
+  `--relay`; that is Pear's apps, not hyperdht.)
+- **A fresh random token per connection**, from blind-relay's `token()`,
+  with nothing from the drop code in it (gate 3). A host cannot link two
+  connections of one drop by token, and limits per token are trivially
+  evaded by re-pairing.
+- **A fresh client key per drop.** Hyperswarm creates its DHT node
+  without a key pair, so the key a client dials the relay with is random
+  for each drop. A host cannot allowlist Adhal users by key today; that
+  would need an Adhal change to present a relay credential, which costs
+  linkability (§5).
+- **The relay key is not a secret.** The side that names a relay sends
+  its key to the peer in the handshake.
+- **At most 32 relay dials per drop** (`MAX_RELAY_ATTEMPTS`, gate 5).
+  Each dial is a session and a pairing request at the host.
+- **hyperdht's client gives up on a relay pairing after 15 s**
+  (`relayTimeout` in hyperdht 6.36.0 `lib/connect.js`). A half-arrived
+  pairing older than that is dead.
+- **Everything relayed is sealed under keys from the PAKE**, inside a
+  Noise session between the two peers (gates 1 and 2). A host sees two
+  IP addresses, connection times, and byte counts, never content, names,
+  or digests.
+- **A drop cut off by the host can resume.** A new drop with a new code,
+  into the same folder, resumes from the last 1 MiB boundary of what the
+  receiver kept, through a relay or directly (gate 4, the cut-off test
+  in `cli/test/relay.test.js`). Both CLIs tell the user a relay may have
+  ended the connection, and how to resume (gate 5).
+
+## 3. What the host can enforce, and how
+
+All of this is the host's to decide; Adhal sets none of it
+(THREAT-MODEL §8, the constraint "bounded use, by Adhal").
+
+- **Byte and duration caps per pairing, without slowing the relay.**
+  blind-relay forwards inside udx-native (`relayTo`), but the relay-side
+  stream's counters still count what passes: **verified** 2026-11-18, 1
+  MiB relayed natively showed `bytesReceived` of 1,066,837 on the
+  sender's leg. Session `'pair'` events (`isInitiator, token, stream,
+  remoteId`) give the host both streams of a pairing; a timer and a
+  periodic check of `bytesReceived` are enough, and destroying both
+  legs ends the pairing. `cutAfterBytes` in `cli/test-helpers/relay.js`
+  is a working example, and the cut-off test runs real CLIs against it.
+- **Refusing connections:** hyperdht's server `firewall(remotePublicKey,
+  remotePayload, clientAddress)` hook, for limits per IP address or an
+  allowlist. **Verified** to exist (hyperdht 6.36.0 `lib/server.js`);
+  not yet exercised against Adhal.
+- **Throughput shaping** cannot be done on the native path. It needs
+  the operating system's traffic control, or forwarding in JavaScript
+  (slow; `tamper` in the test helper does it).
+- **Telling a client why it was refused:** **to check** whether a
+  blind-relay pairing or hyperdht refusal can carry a reason a client
+  sees. Today an Adhal user sees only a connection that failed or closed.
+
+## 4. Measured: what real relayed drops look like
+
+Two runs of 40 trials of 10 MB, Linux on Starlink and macOS on Comcast,
+both on ProtonVPN, so both NATs randomized, through Pear's relay on a
+DigitalOcean server ([`ARCHITECTURE.md`](ARCHITECTURE.md), Measured on
+real networks; the run directories under `docs/trials/20261114T0152Z` and
+`docs/trials/20261125T0147Z`).
+
+| | 2026-11-13 | 2026-11-24 |
+| --- | --- | --- |
+| Completed, per role | 38 of 40 | 35 of 40 |
+| Throughput through the relay, transfer medians | about 0.75 to 0.87 MB/s | about 0.72 to 0.81 MB/s |
+| Relay dials in a drop that failed | 22 | 20 and 20 |
+| Connect, drops that lost no relayed attempt | about 6 to 19 s | 5 to 17 s |
+| Connect, drops that lost some | up to 127 s | 21 to 171 s |
+
+What this means for a host's limits:
+
+- **A drop can make 20 or more pairing requests** in its first 4
+  minutes, all legitimate. A rate limit on pairing requests must allow
+  that burst, per drop.
+- **Both ends of one drop can share an IP address.** On 2026-11-04 both
+  machines were behind one ProtonVPN exit server. VPN exits and carrier
+  NAT put many users behind one address. Limits per IP must be generous,
+  and a pairing whose two legs share an address should count once.
+- **A 10 GB file at the measured throughput takes about 3.5 hours.** A
+  duration cap below the transfers a group wants to allow cuts them off.
+  Resume makes that recoverable, not free.
+
+## 5. Open problems a host can help with
+
+- **Relayed attempts that close before the handshake.** On the side that
+  named the relay, a relayed connection opens and then closes (reset, or
+  closed with no error) before the readiness handshake; the other side
+  never sees it. It caused one failure per direction on 2026-11-24, and
+  every slow connect. Matching the hyperdht versions did not remove it.
+  Pear's relay reports only totals, so the relay's view is missing. **A
+  host that logs each pairing would show where it dies.** Per pairing:
+  when each side's pair request arrived, matched or expired, the first
+  byte each way, bytes each way, which leg closed first and how, and any
+  stream error. That logging holds IP addresses and timing, so it should
+  be opt-in, kept briefly, and off by default.
+- **Transfers lost mid-file in one direction.** On 2026-11-24, three
+  transfers macOS → Linux died 18 to 29 s in, with the sender's RTT at 1
+  to 12 s, to a transport timeout or reset. Per-pairing byte counts and
+  timing at the host would say whether the queue was before the relay or
+  after it.
+
+## 6. Testing a host against Adhal
+
+From a clone of Adhal (`pnpm install --frozen-lockfile` first):
+
+- **Reachability:** `node engine/scratch-relay-probe.js <relay-key>
+  --expect=<relay's IP address>` prints one JSON line, `ok: true` when
+  the key is announced and UDP gets through. Run it on both machines.
+- **A relayed drop on one machine:** load the preload that makes every
+  hole punch fail into both CLIs ([`TESTING.md`](TESTING.md), "Trying a
+  relay"): `node --require ./cli/test-helpers/fail-punch-preload.js
+  cli/src/swarm-receive.js ...` and the same for `swarm-send.js` with
+  `--relay=<key>`. Both print `through a relay`.
+- **A measured rate across two machines:** `tools/cli-trials-run.sh`,
+  with `-- --relay <key>` on one machine ([`TESTING.md`](TESTING.md), "A
+  measured rate"). Run it once against Pear's relay and once against the
+  host, on the same networks, to compare.
+- **Adhal's own relay tests** run against the Node host in
+  `cli/test-helpers/relay.js`, not against an external one. A host's
+  tests can drive Adhal's CLIs the way `cli/test/relay.test.js` does.
+
+## 7. What a host must not need
+
+- **No change to Adhal.** If a host's feature needs one, such as a relay
+  credential, it is an Adhal design decision first, recorded in
+  THREAT-MODEL §8, because of what it does to privacy.
+- **No patching of Pear or blind-relay.** Use their public APIs.
+- **No content.** A host never needs to, and cannot, see what is
+  relayed.

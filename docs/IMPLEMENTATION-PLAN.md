@@ -93,7 +93,9 @@ gates):
   for that: a relay host built on blind-relay, which groups deploy and
   run themselves, wire-compatible with Pear's relay so Adhal cannot tell
   them apart. It is developed alongside Adhal but is not part of it, and
-  Adhal never requires it.
+  Adhal never requires it. What any relay host needs to know about
+  Adhal, with what is measured and what is open, is in
+  [`RELAY-HOSTS.md`](RELAY-HOSTS.md).
 
 **Platform order: macOS + Linux → Windows → Android → iOS.** macOS and
 Linux are where development, testing, and every measurement so far have
@@ -151,7 +153,7 @@ has all 21).
 | Q-05 independent cryptographic review | After W17 | Reviewing a moving spec wastes the review. |
 | Q-07 Windows as a required CI leg | Stage 3 | Documented as unsupported for security purposes until then (W16). |
 | Q-09 length padding, re-announce back-off | Padding: only if file-size confidentiality becomes a stated goal. Back-off: after W14 | Padding is a protocol change, a negotiated capability and a new message type, since v2 has nowhere to carry it. Back-off changes nothing on the wire, but it matters only for a join timeout the user lengthens, and the 4 s refresh was set by measurement. |
-| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists, experimentally, since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. It stays experimental until the problem the 2026-11-13 relay trials left open is resolved: relayed attempts that close before the handshake. Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
+| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists, experimentally, since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. It stays experimental until the problems the relay trials of 2026-11-13 and 2026-11-24 left open are resolved: relayed attempts that close before the handshake, and transfers lost mid-file in one direction. Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
 
 ---
 
@@ -187,10 +189,18 @@ take up to 127 s and caused both failures
 Gate 5's last half was done on 2026-11-19: a drop dials its relay at
 most 32 times, and a relayed drop cut off mid-transfer says a relay may
 have ended it and how to resume, which a test shows works through a
-relay. With that, all six of THREAT-MODEL §8's gates are met. Still
-open before the relay leaves experimental: the relayed attempts that
-close before the handshake (above), to be looked at with the hyperdht
-versions matched on both machines. A relay host with caps, abuse controls, and
+relay. With that, all six of THREAT-MODEL §8's gates are met.
+
+Rerun on 2026-11-24 with the hyperdht versions matched: 35 of 40, all
+through the relay. Still open before the relay leaves experimental:
+the relayed attempts that close before the handshake, which matching
+the versions did not remove (one failure in each direction, and
+connects up to 171 s), and three transfers lost mid-file, all macOS →
+Linux, with the sender's RTT in seconds. Pear's relay reports only
+totals, so the next step for the first is a relay host that logs each
+pairing, which is sluice's first version. After that run, the two
+timeout messages that misled were rewritten: the relay side's
+`no-handshake` and the other side's `no-peer`. A relay host with caps, abuse controls, and
 privacy settings of its own is [sluice](https://github.com/khartig/sluice),
 a separate project (§3). Its defaults are to be sized from the runs
 above: about 0.8 MB/s through the relay, up to 22 relayed pairing
