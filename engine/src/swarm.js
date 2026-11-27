@@ -251,6 +251,7 @@ function createSwarm (options = {}) {
   // candidate rather than treating it as fatal.
   swarm.on('connection', (socket) => { socket.on('error', () => {}) })
 
+  keepHeldConnections(swarm)
   watchRefusedPunches(swarm)
   watchPeerRelays(swarm, { refuse: refusePeerRelay })
   // Last, so that it wraps the other two: it tells a relay dial by the
@@ -380,6 +381,77 @@ function relayAttemptsOf (swarm) {
 // since every Hyperswarm dial passes one (hyperswarm 4.17.1 index.js,
 // _connect), and a peer connection whose remote is a relay's address is
 // relayed. cli/test/relay.test.js fails if an upgrade changes either.
+
+// A SECOND CONNECTION FROM THE PEER NEVER REPLACES THE DROP'S
+// (docs/trials/20261126T0056Z, run B trial 16).
+//
+// Hyperswarm keeps one connection per peer key. When a server connection
+// arrives from a key it already has one to, and the existing one has both
+// read and written, it destroys the EXISTING one with "Duplicate
+// connection" and keeps the new one, on the theory that the peer lost it
+// and is reconnecting (hyperswarm/index.js, _handleServerConnection). A
+// drop never adopts a second connection: its handshake keys and its
+// transfer are bound to the one it paired on, and a second connection from
+// the paired peer is ignored (samePeer). So that replacement ends the drop
+// and gains nothing. In the trial, the receiver's relay retry, started a
+// second before the direct connection paired, reached the sender 0.2 s
+// after pairing. The sender's Hyperswarm closed the connection the receiver
+// had just accepted the offer on.
+//
+// So once a drop has committed to a connection, this side holds it, and a
+// new server connection from the same key is closed instead, as Hyperswarm
+// itself does when its tie-break keeps the existing one. The receiver holds
+// it from writing CONFIRM, and the sender from writing REPLY. The sender
+// cannot wait until it reads CONFIRM: the receiver has paired by then, and
+// a replacement in that half round trip would end the drop the same way.
+// Nothing is held before that, so a connection whose far end is gone
+// (UNANSWERED_CONNECTION_MS) can still be replaced by a live redial.
+//
+// A held connection is released when it closes. If it died without
+// closing, the drop fails on it either way, since a second connection could
+// not carry the drop on. Only server connections arrive this way. A dial
+// this side makes is never a second connection to a held peer: Hyperswarm
+// does not dial a key it already has a connection to (_connect), and one
+// already in flight is the "existing" when the peer's connection arrives.
+// cli/test/duplicate-connection.test.js fails if an upgrade moves the hook.
+/** @type {WeakMap<object, Map<string, any>>} */
+const heldConnections = new WeakMap()
+
+/** @param {any} swarm */
+function keepHeldConnections (swarm) {
+  const server = swarm && swarm.server
+  if (!server || typeof server.onconnection !== 'function') return
+  /** @type {Map<string, any>} */
+  const held = new Map()
+  heldConnections.set(swarm, held)
+  const onconnection = server.onconnection.bind(server)
+  server.onconnection = (/** @type {any} */ socket) => {
+    const key = socket && socket.remotePublicKey
+    const existing = key ? held.get(Buffer.from(key).toString('hex')) : undefined
+    if (existing && existing !== socket && !existing.destroyed) {
+      if (typeof existing.sendKeepAlive === 'function') existing.sendKeepAlive()
+      socket.on('error', () => {})
+      socket.destroy(new Error('Duplicate connection'))
+      return
+    }
+    onconnection(socket)
+  }
+}
+
+/**
+ * Holds `socket` against replacement by a second connection from the same
+ * peer, until it closes. See keepHeldConnections.
+ * @param {any} swarm
+ * @param {any} socket
+ */
+function holdConnection (swarm, socket) {
+  const held = heldConnections.get(swarm)
+  const key = socket && socket.remotePublicKey
+  if (!held || !key || socket.destroyed) return
+  const hex = Buffer.from(key).toString('hex')
+  held.set(hex, socket)
+  socket.once('close', () => { if (held.get(hex) === socket) held.delete(hex) })
+}
 
 /** @type {WeakMap<object, { addresses: Set<string>, keys: Map<string, Buffer> }>} */
 const relayDials = new WeakMap()
@@ -1287,6 +1359,9 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
         socket.pause()
         finish()
         paired = peerInfo
+        // Held before CONFIRM, which is what lets the sender pair on it.
+        // See keepHeldConnections.
+        holdConnection(swarm, socket)
         // CONFIRM. Written before resolving so the sender is released into
         // sendFile only after we are on our way into receiveFile.
         socket.write(confirmed.confirm)
@@ -1617,6 +1692,10 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
           return
         }
         charged = true
+        // Held from REPLY, since the receiver pairs on it; see
+        // keepHeldConnections. A candidate that fails is released when it
+        // closes.
+        holdConnection(swarm, socket)
         socket.write(reply)
       }
 

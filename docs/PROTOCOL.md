@@ -120,6 +120,17 @@ Same three messages, same first-read and first-write points, so **no new
 duplicate-resolution risk**. The third message is sent only after both
 sides are already established.
 
+The same tie-break works against a connection that *is* established,
+once a later one arrives: Hyperswarm then destroys the established one
+and keeps the newcomer, on the theory that the peer is reconnecting. A
+drop never moves to a second connection, so that replacement would end
+it (docs/trials/20261126T0056Z, run B trial 16: a relay retry already in
+flight arrived 0.2 s after pairing). So the engine holds a connection
+against a newcomer from the same peer key from the moment the peer can
+pair on it: the sender from writing REPLY, the receiver from writing
+CONFIRM. Before that nothing is held, and a dead connection can still be
+replaced by a live redial (`engine/src/swarm.js`, `keepHeldConnections`).
+
 **The wire layout.** `CONFIRM` is fixed-size. `HELLO` and `REPLY` carry a
 variable-length capability set, so each has a 2-byte big-endian length
 prefix, and a reader takes the prefix before the body:
