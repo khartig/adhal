@@ -388,7 +388,9 @@ much the relay matters.
   see it;
 - a symmetric or port-randomizing NAT. Measured for Adhal, with a VPN
   exit as the randomizing NAT. Against a consistent NAT it connects: 40
-  of 40 (2026-11-03), at about 15 s to connect against 4 s. Against
+  of 40 (2026-11-03), at about 15 s to connect against 4 s, and with a
+  relay at one end to fall back on, 39 of 40, 12 of them through the
+  relay after a failed punch (2026-11-25). Against
   another randomizing NAT it never does: 0 of 80, both ends on one
   ProtonVPN exit server (2026-11-04). hyperdht 6.34.0 refuses that punch
   (`HOLEPUNCH_DOUBLE_RANDOMIZED_NATS`), so this pair needs a relay. With

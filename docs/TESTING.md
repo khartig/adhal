@@ -383,6 +383,14 @@ anything; `--help` lists the rest. When both machines are done, copy the
 other machine's files into the run directory and write `ENVIRONMENT.md`,
 as below.
 
+**To compare two relays,** run the script once per relay, with
+`-- --relay <key>` on one machine, on the same networks, and check both
+machines' `nat at start` lines before reading anything into the results.
+The config name does not say which NAT pair a run measured: on
+2026-11-25 a different ProtonVPN exit server gave the Mac a consistent
+NAT where earlier ones had randomized, so most drops connected directly
+and the relay was barely used.
+
 The commands below run 20 trials in each direction as one unattended
 sequence per machine. Machine 1 receives in run A and sends in run B.
 Machine 2 does the opposite.

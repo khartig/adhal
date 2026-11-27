@@ -200,7 +200,19 @@ Linux, with the sender's RTT in seconds. Pear's relay reports only
 totals, so the next step for the first is a relay host that logs each
 pairing, which is sluice's first version. After that run, the two
 timeout messages that misled were rewritten: the relay side's
-`no-handshake` and the other side's `no-peer`. A relay host with caps, abuse controls, and
+`no-handshake` and the other side's `no-peer`.
+
+The Pear baseline for a sluice run, on 2026-11-25, measured a different
+pair: the Mac's exit server gave a consistent NAT, so 27 of 39 drops
+connected directly and 12 through the relay, 39 of 40 in all. It
+settled one question and raised one. The macOS → Linux multi-second
+RTTs appeared on direct paths too, so they are not the relay's, and
+belong to the path from the Mac. And one drop failed because Hyperswarm
+closed its paired connection as a `Duplicate connection`, most likely
+when a second connection to the peer completed through the relay: an
+engine bug, open. A relay comparison has to check both machines' `nat at
+start` lines first, since the exit server alone decides which pair is
+measured. A relay host with caps, abuse controls, and
 privacy settings of its own is [sluice](https://github.com/khartig/sluice),
 a separate project (§3). Its defaults are to be sized from the runs
 above: about 0.8 MB/s through the relay, up to 22 relayed pairing

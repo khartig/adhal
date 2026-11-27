@@ -109,7 +109,10 @@ Two runs of 40 trials of 10 MB, Linux on Starlink and macOS on Comcast,
 both on ProtonVPN, so both NATs randomized, through Pear's relay on a
 DigitalOcean server ([`ARCHITECTURE.md`](ARCHITECTURE.md), Measured on
 real networks; the run directories under `docs/trials/20261114T0152Z` and
-`docs/trials/20261125T0147Z`).
+`docs/trials/20261125T0147Z`). A third run, on 2026-11-25
+(`docs/trials/20261126T0056Z`), is not in the table: the Mac's exit
+server gave a consistent NAT, so 27 of 39 drops connected directly and
+only 12 through the relay, with connects at most 21.9 s.
 
 | | 2026-11-13 | 2026-11-24 |
 | --- | --- | --- |
@@ -147,9 +150,10 @@ What this means for a host's limits:
   be opt-in, kept briefly, and off by default.
 - **Transfers lost mid-file in one direction.** On 2026-11-24, three
   transfers macOS → Linux died 18 to 29 s in, with the sender's RTT at 1
-  to 12 s, to a transport timeout or reset. Per-pairing byte counts and
-  timing at the host would say whether the queue was before the relay or
-  after it.
+  to 12 s, to a transport timeout or reset. On 2026-11-25 the same
+  direction's sender RTT passed 1 s on direct connections too, so the
+  queue is on the path from the Mac, not at the relay. A host's byte
+  counts and timing can still say which side of the relay it sits on.
 
 ## 6. Testing a host against Adhal
 
@@ -166,7 +170,10 @@ From a clone of Adhal (`pnpm install --frozen-lockfile` first):
 - **A measured rate across two machines:** `tools/cli-trials-run.sh`,
   with `-- --relay <key>` on one machine ([`TESTING.md`](TESTING.md), "A
   measured rate"). Run it once against Pear's relay and once against the
-  host, on the same networks, to compare.
+  host, on the same networks, to compare. Check both machines' `nat at
+  start` lines first: a VPN exit server alone can turn a randomized NAT
+  into a consistent one (2026-11-25), and then most drops connect
+  directly and the comparison measures little of the relay.
 - **Adhal's own relay tests** run against the Node host in
   `cli/test-helpers/relay.js`, not against an external one. A host's
   tests can drive Adhal's CLIs the way `cli/test/relay.test.js` does.
