@@ -210,14 +210,34 @@ RTTs appeared on direct paths too, so they are not the relay's, and
 belong to the path from the Mac. And one drop failed because Hyperswarm
 closed its paired connection as a `Duplicate connection`, most likely
 when a second connection to the peer completed through the relay: an
-engine bug, open. A relay comparison has to check both machines' `nat at
-start` lines first, since the exit server alone decides which pair is
-measured. A relay host with caps, abuse controls, and
-privacy settings of its own is [sluice](https://github.com/khartig/sluice),
-a separate project (§3). Its defaults are to be sized from the runs
-above: about 0.8 MB/s through the relay, up to 22 relayed pairing
-attempts in one failed drop, and both ends of a drop sometimes behind
-one VPN exit address, so limits per IP must allow for shared addresses.
+engine bug. Its fix, committed on 2026-11-27 (`57eee5f`), keeps a drop's
+paired connection when the peer connects again; a testnet test passes,
+and it is not done until a real-network run confirms it. A relay
+comparison has to check both machines' `nat at start` lines first, since
+the exit server alone decides which pair is measured. A relay host with
+caps, abuse controls, and privacy settings of its own is
+[sluice](https://github.com/khartig/sluice), a separate project (§3).
+Its defaults are to be sized from the runs above: about 0.8 MB/s through
+the relay, up to 22 relayed pairing attempts in one failed drop, and
+both ends of a drop sometimes behind one VPN exit address, so limits per
+IP must allow for shared addresses.
+
+Sluice's first version, which logs each pairing, is built, and on
+2026-11-27 a trial through it on DigitalOcean began, with the CLIs at
+`57eee5f`. The order from here:
+
+1. **Compare the sluice run with the Pear runs.** It has to settle the
+   relayed attempts that close before the handshake; until it does,
+   `--relay` stays experimental. The same run is the real-network check
+   of the `Duplicate connection` fix.
+2. **Implement sluice's caps, then test and verify them.** Sluice stays
+   experimental until they are.
+3. **Publish sluice on npm as `sluice-relay`.** Caps tested and verified
+   is what makes sluice publishable and no longer experimental.
+4. **Then LAN discovery begins.**
+
+Adhal still depends on none of this: `--relay` takes any blind-relay
+key (§3).
 
 ---
 
