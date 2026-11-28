@@ -36,6 +36,7 @@ const SEND = path.join(__dirname, '..', 'src', 'swarm-send.js')
 const RECEIVE = path.join(__dirname, '..', 'src', 'swarm-receive.js')
 const FAIL_PUNCH = path.join(__dirname, '..', 'test-helpers', 'fail-punch-preload.js')
 const TOKEN_SPY = path.join(__dirname, '..', 'test-helpers', 'token-spy-preload.js')
+const RELAY_TRACE = path.join(__dirname, '..', '..', 'tools', 'relay-trace-preload.js')
 
 // --- the key ---------------------------------------------------------------
 
@@ -117,11 +118,12 @@ test('createSwarm refuses a relay that is not a 32-byte key, and offers none wit
  * @param {string[]} args
  * @param {NodeJS.ProcessEnv} env
  * @param {string} stdin
- * @param {{ failPunch: boolean, spyTokens?: boolean }} options `spyTokens`
- *   loads the token spy, which logs to env.ADHAL_TEST_TOKEN_LOG
+ * @param {{ failPunch: boolean, spyTokens?: boolean, trace?: boolean }} options `spyTokens`
+ *   loads the token spy, which logs to env.ADHAL_TEST_TOKEN_LOG; `trace`
+ *   loads tools/relay-trace-preload.js, which writes to env.ADHAL_RELAY_TRACE
  */
-function run (script, args, env, stdin, { failPunch, spyTokens = false }) {
-  const preloads = [...(failPunch ? ['--require', FAIL_PUNCH] : []), ...(spyTokens ? ['--require', TOKEN_SPY] : [])]
+function run (script, args, env, stdin, { failPunch, spyTokens = false, trace = false }) {
+  const preloads = [...(failPunch ? ['--require', FAIL_PUNCH] : []), ...(spyTokens ? ['--require', TOKEN_SPY] : []), ...(trace ? ['--require', RELAY_TRACE] : [])]
   const child = spawn(process.execPath, [...preloads, script, ...args], { env })
   let stdout = ''
   let stderr = ''
@@ -137,9 +139,10 @@ function run (script, args, env, stdin, { failPunch, spyTokens = false }) {
 /**
  * One drop between the two CLIs on a fresh testnet, with a relay running.
  * @param {any} t
- * @param {{ failPunch: boolean, senderRelay: boolean, receiverRelay: boolean, joinTimeout?: number, relayDown?: boolean }} options
+ * @param {{ failPunch: boolean, senderRelay: boolean, receiverRelay: boolean, joinTimeout?: number, relayDown?: boolean, traceDir?: string }} options
+ *   `traceDir` loads tools/relay-trace-preload.js into both CLIs, writing there.
  */
-async function drop (t, { failPunch, senderRelay, receiverRelay, joinTimeout = 30000, relayDown = false }) {
+async function drop (t, { failPunch, senderRelay, receiverRelay, joinTimeout = 30000, relayDown = false, traceDir }) {
   const net = await createTestnet(5)
   t.after(() => net.destroy())
   const relay = await startRelay(net.bootstrap)
@@ -153,17 +156,18 @@ async function drop (t, { failPunch, senderRelay, receiverRelay, joinTimeout = 3
   await fs.promises.writeFile(source, bytes)
   const out = path.join(dir, 'out')
 
-  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_JOIN_TIMEOUT: String(joinTimeout) }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_JOIN_TIMEOUT: String(joinTimeout), ...(traceDir ? { ADHAL_RELAY_TRACE: traceDir } : {}) }
+  const trace = !!traceDir
   const relayArg = `--relay=${relay.publicKey.toString('hex')}`
   const code = generateCode()
-  const rx = run(RECEIVE, ['-', out, '--json', '--yes', ...(receiverRelay ? [relayArg] : [])], env, `${code}\n`, { failPunch })
+  const rx = run(RECEIVE, ['-', out, '--json', '--yes', ...(receiverRelay ? [relayArg] : [])], env, `${code}\n`, { failPunch, trace })
   t.after(() => rx.child.kill())
   const started = Date.now()
   while (!rx.events().some((e) => e.event === 'announced')) {
     if (Date.now() - started > 20000 || rx.child.exitCode !== null) throw new Error(`the receiver never announced:\n${rx.output()}`)
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
-  const tx = run(SEND, ['-', source, '--json', ...(senderRelay ? [relayArg] : [])], env, `${code}\n`, { failPunch })
+  const tx = run(SEND, ['-', source, '--json', ...(senderRelay ? [relayArg] : [])], env, `${code}\n`, { failPunch, trace })
   t.after(() => tx.child.kill())
   const [rxCode, txCode] = await Promise.all([rx.exited, tx.exited])
   return {
@@ -288,6 +292,52 @@ test('gate 6: with --relay at both ends and a punch that works, the relay is nev
   }
   assert.equal(r.relay.sessionPeers.size, 0, 'no one opened a session with the relay')
   assert.equal(r.relay.stats.pairings.requested, 0)
+})
+
+test('the relay trace records both sides of a relayed pairing, joined by token, and keeps addresses and the relay key out', slow, async (t) => {
+  const traceDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'adhal-relay-trace-'))
+  t.after(() => fs.rmSync(traceDir, { recursive: true, force: true }))
+  const r = await drop(t, { failPunch: true, senderRelay: true, receiverRelay: false, traceDir })
+  assert.equal(r.txCode, 0, r.output())
+  assert.equal(r.rxCode, 0, r.output())
+  assert.equal(one(r.rx, 'done').sha256, r.sha256, 'the trace changed nothing about the drop')
+
+  const files = fs.readdirSync(traceDir)
+  const side = (/** @type {string} */ script) => {
+    const file = files.find((f) => f.startsWith(`relay-trace-${script}-`))
+    assert.ok(file, `a trace from ${script}: ${files.join(', ')}`)
+    const text = fs.readFileSync(path.join(traceDir, /** @type {string} */ (file)), 'utf8')
+    return { text, events: text.trim().split('\n').map((l) => JSON.parse(l)) }
+  }
+  const sender = side('swarm-send')
+  const receiver = side('swarm-receive')
+
+  for (const { events } of [sender, receiver]) {
+    for (const module of ['hyperdht', 'blind-relay', 'udx-native', '@hyperswarm/secret-stream']) {
+      assert.ok(events.some((e) => e.ev === 'wrapped' && e.module === module), `${module} was wrapped`)
+    }
+    assert.ok(!events.some((e) => e.ev === 'wrap-failed'), JSON.stringify(events.filter((e) => e.ev === 'wrap-failed')))
+    assert.ok(events.some((e) => e.ev === 'dht-connect' && e.peer === 'relay'), 'the dial to the relay is named, not keyed')
+  }
+
+  // The pairing the drop went through is in both traces under one name, and
+  // its stream was connected on both sides.
+  const matched = (/** @type {any[]} */ events) => new Set(events.filter((e) => e.ev === 'pair-matched').map((e) => e.pairing))
+  const both = [...matched(sender.events)].filter((p) => matched(receiver.events).has(p))
+  assert.ok(both.length >= 1, 'a pairing matched on both sides')
+  for (const { events } of [sender, receiver]) {
+    assert.ok(events.some((e) => e.ev === 'udx-connect' && e.pairing === both[0]), 'its stream connected')
+    assert.ok(events.some((e) => e.ev === 'secret-start' && e.pairing === both[0]), 'the encrypted socket started on it')
+  }
+  // A destroy carries the stack that called it.
+  assert.ok([...sender.events, ...receiver.events].some((e) => e.ev === 'udx-destroy' && Array.isArray(e.stack) && e.stack.length > 0))
+
+  const relayKey = r.relay.publicKey.toString('hex')
+  for (const { text } of [sender, receiver]) {
+    assert.ok(!text.includes(relayKey) && !text.includes(relayKey.slice(0, 12)), 'no part of the relay key')
+    assert.ok(!/\b\d{1,3}(\.\d{1,3}){3}\b/.test(text), 'no IPv4 address')
+    assert.ok(!text.includes(os.homedir()), 'no absolute paths')
+  }
 })
 
 test('a bare --relay is refused before any network work', slow, async (t) => {

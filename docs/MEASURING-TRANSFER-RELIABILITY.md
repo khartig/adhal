@@ -450,6 +450,37 @@ shows the same short form, `path=public rtt=48ms retx=0 rto=0`, and adds
 data, so the path went silent rather than the peer closing. `path` is
 null before a peer paired. JSON recorded before 2026-11-03 has no `path`,
 and neither does a run against a CLI that does not report `connection`.
+The line also adds `dup=` when the side refused a second connection from
+the peer to keep the drop's (`duplicatesRefused`, from 2026-11-27), and
+the summary names those trials. A trial that refused one and still
+succeeded is the `Duplicate connection` fix working on a real network.
+
+**Tracing relayed connections: `tools/relay-trace-preload.js`.** For
+finding what closes a relayed attempt before its handshake. Loaded into
+the CLIs, it writes one JSON file per process: each relay pairing
+request and its outcome, each UDX stream's connect, destroy, and close,
+and each encrypted socket's start, open, destroy, and close, with the
+stack that called each destroy. A pairing is named by the first 16 hex
+characters of its token, as sluice's pairing log names it, so the two
+machines' traces and the relay's log join on that. It records no
+addresses, ports, file names, or codes; a peer is the 12-hex key prefix
+the `--json` `peer` field uses, and the relay is `relay`, never its key.
+Set a directory and pass the preload through `NODE_OPTIONS`, which the
+harness hands to every CLI it starts:
+
+```bash
+ADHAL_RELAY_TRACE="$RUN_DIR/trace" \
+NODE_OPTIONS="--require $PWD/tools/relay-trace-preload.js" \
+  tools/cli-trials-run.sh --machine 1 --config "$CONFIG" ...
+```
+
+Without `ADHAL_RELAY_TRACE` it does nothing, and it never writes to
+stdout or stderr, so the `--json` contract is unchanged. Every Node
+process started under that `NODE_OPTIONS` writes a file, the harness and
+its environment probe included; the drops are in the
+`relay-trace-swarm-send-*` and `relay-trace-swarm-receive-*` files. Read stacks
+as hyperdht 6.36.0's line numbers; after an upgrade, the test in
+`cli/test/relay.test.js` fails first if a hooked method has moved.
 
 **What it does not record:** the NAT per trial. The CLIs do not report
 it. It records each machine's environment once, at the start, by running
