@@ -1,0 +1,2506 @@
+{
+  "tool": "cli-trials",
+  "role": "sender",
+  "seed": "20261127T2027Z-starlink-cgnat-vpn-on-ubuntu-to-vpn-comcast-on-macos-relay-a",
+  "trials": 20,
+  "slotSeconds": 240,
+  "refreshMs": 4000,
+  "relay": true,
+  "leadMs": 10000,
+  "startEpoch": 1795811270,
+  "startedAtEpochMs": 1795810971702,
+  "endedAtEpochMs": 1795815943098,
+  "file": {
+    "path": "/tmp/test.bin",
+    "size": 10485760,
+    "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62"
+  },
+  "environment": {
+    "hostname": "DecentralizedDefender.local",
+    "os": {
+      "platform": "darwin",
+      "release": "27.0.0",
+      "arch": "arm64",
+      "name": "macOS",
+      "version": "27.0.1",
+      "build": "26A434",
+      "pretty": "macOS 27.0.1 (26A434)"
+    },
+    "node": "v24.22.1",
+    "build": {
+      "commit": "57eee5faa98d",
+      "dirty": false,
+      "versions": {
+        "hyperswarm": "4.17.1",
+        "hyperdht": "6.36.0",
+        "udx-native": "1.21.1"
+      }
+    },
+    "interfaces": {
+      "ipv4": 3,
+      "cgnatIpv4": 0,
+      "globalIpv6": false
+    },
+    "access": {
+      "interface": "utun6",
+      "type": "vpn",
+      "detail": null,
+      "gatewayKind": null,
+      "hotspot": null
+    },
+    "vpn": {
+      "onRoute": true,
+      "tunnelInterfaces": [],
+      "services": [
+        {
+          "name": "ProtonVPN",
+          "status": "Connected"
+        }
+      ]
+    },
+    "hostFirewall": {
+      "tool": "macOS application firewall; pf not checked, it needs root",
+      "enabled": false,
+      "blockAll": false,
+      "stealth": false
+    },
+    "natAtStart": {
+      "kind": "randomized",
+      "firewalled": true,
+      "portPreserved": null,
+      "samples": 16
+    },
+    "isp": {
+      "asn": 212238,
+      "name": "CDNEXT - Datacamp Limited, GB",
+      "country": "GB",
+      "source": "Team Cymru IP-to-ASN (DNS)"
+    },
+    "notes": [
+      "Proton VPN US-CA#837. Wireguard protocol. Eero router",
+      "relay: blind-relay under Sluice on DigitalOcean, Ubuntu 26.04.1"
+    ],
+    "addressesRecorded": false
+  },
+  "environmentSkipped": false,
+  "environmentError": null,
+  "build": {
+    "commit": "832027bdf1fc",
+    "dirty": false
+  },
+  "notes": [
+    "Proton VPN US-CA#837. Wireguard protocol. Eero router",
+    "relay: blind-relay under Sluice on DigitalOcean, Ubuntu 26.04.1"
+  ],
+  "results": [
+    {
+      "trial": 0,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 10545,
+      "completedMs": 21363,
+      "transferMs": 10726,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 75,
+        "mtu": 1200,
+        "retransmits": 27,
+        "rtoCount": 0,
+        "fastRecoveries": 4,
+        "inflight": 20,
+        "packetsSent": 9150,
+        "packetsReceived": 9029,
+        "bytesSent": 10706766,
+        "bytesReceived": 187558
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 34,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 199,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:28:00.228Z",
+          "joinTimeout": 224998,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 199,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 5344,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9418,
+          "role": "send",
+          "peer": "8d3d43bbef6a"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 10542,
+          "role": "send",
+          "peer": "8d3d43bbef6a",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 10634,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 21360,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 75,
+            "mtu": 1200,
+            "retransmits": 27,
+            "rtoCount": 0,
+            "fastRecoveries": 4,
+            "inflight": 20,
+            "packetsSent": 9150,
+            "packetsReceived": 9029,
+            "bytesSent": 10706766,
+            "bytesReceived": 187558
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795811280003,
+      "endedAtEpochMs": 1795811302216
+    },
+    {
+      "trial": 1,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 5426,
+      "completedMs": 19620,
+      "transferMs": 14111,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 184,
+        "mtu": 1200,
+        "retransmits": 47,
+        "rtoCount": 1,
+        "fastRecoveries": 4,
+        "inflight": 0,
+        "packetsSent": 9172,
+        "packetsReceived": 8713,
+        "bytesSent": 10729145,
+        "bytesReceived": 219664
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 23,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 160,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:32:00.202Z",
+          "joinTimeout": 224997,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 161,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 3366,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 5248,
+          "role": "send",
+          "peer": "cec9871d6596"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 5422,
+          "role": "send",
+          "peer": "cec9871d6596",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 5505,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 19616,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 184,
+            "mtu": 1200,
+            "retransmits": 47,
+            "rtoCount": 1,
+            "fastRecoveries": 4,
+            "inflight": 0,
+            "packetsSent": 9172,
+            "packetsReceived": 8713,
+            "bytesSent": 10729145,
+            "bytesReceived": 219664
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795811520004,
+      "endedAtEpochMs": 1795811540618
+    },
+    {
+      "trial": 2,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 5641,
+      "completedMs": 16039,
+      "transferMs": 10278,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 3550,
+        "mtu": 1200,
+        "retransmits": 85,
+        "rtoCount": 1,
+        "fastRecoveries": 2,
+        "inflight": 0,
+        "packetsSent": 9210,
+        "packetsReceived": 9109,
+        "bytesSent": 10773681,
+        "bytesReceived": 291536
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 21,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 183,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:36:00.208Z",
+          "joinTimeout": 224997,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 183,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4228,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 5445,
+          "role": "send",
+          "peer": "469356c5eec7"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 5637,
+          "role": "send",
+          "peer": "469356c5eec7",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 5757,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 16035,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 3550,
+            "mtu": 1200,
+            "retransmits": 85,
+            "rtoCount": 1,
+            "fastRecoveries": 2,
+            "inflight": 0,
+            "packetsSent": 9210,
+            "packetsReceived": 9109,
+            "bytesSent": 10773681,
+            "bytesReceived": 291536
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795811760004,
+      "endedAtEpochMs": 1795811777680
+    },
+    {
+      "trial": 3,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9290,
+      "completedMs": 19790,
+      "transferMs": 10398,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 3592,
+        "mtu": 1200,
+        "retransmits": 5,
+        "rtoCount": 0,
+        "fastRecoveries": 2,
+        "inflight": 0,
+        "packetsSent": 9132,
+        "packetsReceived": 9081,
+        "bytesSent": 10679981,
+        "bytesReceived": 213779
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 19,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 155,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:40:00.194Z",
+          "joinTimeout": 225000,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 155,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 3878,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9090,
+          "role": "send",
+          "peer": "227c058a1717"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9289,
+          "role": "send",
+          "peer": "227c058a1717",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9391,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 19789,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 3592,
+            "mtu": 1200,
+            "retransmits": 5,
+            "rtoCount": 0,
+            "fastRecoveries": 2,
+            "inflight": 0,
+            "packetsSent": 9132,
+            "packetsReceived": 9081,
+            "bytesSent": 10679981,
+            "bytesReceived": 213779
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795812000001,
+      "endedAtEpochMs": 1795812021030
+    },
+    {
+      "trial": 4,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9615,
+      "completedMs": 20424,
+      "transferMs": 10698,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 4195,
+        "mtu": 1200,
+        "retransmits": 5662,
+        "rtoCount": 1,
+        "fastRecoveries": 2,
+        "inflight": 20,
+        "packetsSent": 14787,
+        "packetsReceived": 9390,
+        "bytesSent": 17309733,
+        "bytesReceived": 246495
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 23,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 190,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:44:00.242Z",
+          "joinTimeout": 224991,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 190,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 5396,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9391,
+          "role": "send",
+          "peer": "7ce872dc3cdc"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9606,
+          "role": "send",
+          "peer": "7ce872dc3cdc",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9717,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 20415,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 4195,
+            "mtu": 1200,
+            "retransmits": 5662,
+            "rtoCount": 1,
+            "fastRecoveries": 2,
+            "inflight": 20,
+            "packetsSent": 14787,
+            "packetsReceived": 9390,
+            "bytesSent": 17309733,
+            "bytesReceived": 246495
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795812240009,
+      "endedAtEpochMs": 1795812314797
+    },
+    {
+      "trial": 5,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 14390,
+      "completedMs": 24812,
+      "transferMs": 10173,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 187,
+        "mtu": 1200,
+        "retransmits": 23,
+        "rtoCount": 0,
+        "fastRecoveries": 7,
+        "inflight": 0,
+        "packetsSent": 9144,
+        "packetsReceived": 9096,
+        "bytesSent": 10702030,
+        "bytesReceived": 192119
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 33,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 159,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:48:00.215Z",
+          "joinTimeout": 224997,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 159,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 5672,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 13239,
+          "role": "send",
+          "peer": "5abfe009dab6"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 14384,
+          "role": "send",
+          "peer": "5abfe009dab6",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 14633,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 24806,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 187,
+            "mtu": 1200,
+            "retransmits": 23,
+            "rtoCount": 0,
+            "fastRecoveries": 7,
+            "inflight": 0,
+            "packetsSent": 9144,
+            "packetsReceived": 9096,
+            "bytesSent": 10702030,
+            "bytesReceived": 192119
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795812480006,
+      "endedAtEpochMs": 1795812505859
+    },
+    {
+      "trial": 6,
+      "outcome": "connection-lost",
+      "code": "ERR_CONNECTION",
+      "exit": 1,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9451,
+      "completedMs": null,
+      "transferMs": null,
+      "bytes": 8781824,
+      "sha256": null,
+      "phase": "send",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 5299,
+        "mtu": 1200,
+        "retransmits": 27,
+        "rtoCount": 7,
+        "fastRecoveries": 2,
+        "inflight": 4688,
+        "packetsSent": 7410,
+        "packetsReceived": 5256,
+        "bytesSent": 8674545,
+        "bytesReceived": 105483
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 17,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 192,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:52:00.258Z",
+          "joinTimeout": 224997,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 192,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4288,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9249,
+          "role": "send",
+          "peer": "0b0c78050a64"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9445,
+          "role": "send",
+          "peer": "0b0c78050a64",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9547,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "failed",
+          "ms": 94398,
+          "role": "send",
+          "code": "ERR_CONNECTION",
+          "message": "FAILED: the receiver disconnected after 8781824 of 10485760 bytes were sent. This connection went through a relay, which can end a connection on a limit of its own, such as a cap on bytes or time, as well as lose it the way any path can. If the receiver kept the part that arrived, send the file again with a new code, received into the same folder, and only the rest is sent.",
+          "bytes": 8781824,
+          "phase": "send",
+          "size": 10485760,
+          "socketError": "connection timed out",
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 5299,
+            "mtu": 1200,
+            "retransmits": 27,
+            "rtoCount": 7,
+            "fastRecoveries": 2,
+            "inflight": 4688,
+            "packetsSent": 7410,
+            "packetsReceived": 5256,
+            "bytesSent": 8674545,
+            "bytesReceived": 105483
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795812720006,
+      "endedAtEpochMs": 1795812815475
+    },
+    {
+      "trial": 7,
+      "outcome": "connection-lost",
+      "code": "ERR_CONNECTION",
+      "exit": 1,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 5003,
+      "completedMs": null,
+      "transferMs": null,
+      "bytes": 10485760,
+      "sha256": null,
+      "phase": "result",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 3857,
+        "mtu": 1200,
+        "retransmits": 5272,
+        "rtoCount": 8,
+        "fastRecoveries": 3,
+        "inflight": 304720,
+        "packetsSent": 14261,
+        "packetsReceived": 9813,
+        "bytesSent": 16697005,
+        "bytesReceived": 683860
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 22,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 181,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T20:56:00.216Z",
+          "joinTimeout": 224997,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 181,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 3630,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 4822,
+          "role": "send",
+          "peer": "c60d5d344cd0"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 4995,
+          "role": "send",
+          "peer": "c60d5d344cd0",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 5091,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "failed",
+          "ms": 72548,
+          "role": "send",
+          "code": "ERR_CONNECTION",
+          "message": "FAILED: every byte was sent, but the receiver disconnected before confirming the file. Whether it was saved is unknown -- check the receiver's output before sending again. This connection went through a relay, which can end a connection on a limit of its own, such as a cap on bytes or time, as well as lose it the way any path can.",
+          "bytes": 10485760,
+          "phase": "result",
+          "size": 10485760,
+          "socketError": "connection timed out",
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 3857,
+            "mtu": 1200,
+            "retransmits": 5272,
+            "rtoCount": 8,
+            "fastRecoveries": 3,
+            "inflight": 304720,
+            "packetsSent": 14261,
+            "packetsReceived": 9813,
+            "bytesSent": 16697005,
+            "bytesReceived": 683860
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795812960008,
+      "endedAtEpochMs": 1795813033609
+    },
+    {
+      "trial": 8,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 5472,
+      "completedMs": 17679,
+      "transferMs": 12121,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 127,
+        "mtu": 1200,
+        "retransmits": 27,
+        "rtoCount": 0,
+        "fastRecoveries": 3,
+        "inflight": 0,
+        "packetsSent": 9153,
+        "packetsReceived": 9066,
+        "bytesSent": 10705725,
+        "bytesReceived": 232103
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 22,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 204,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:00:00.286Z",
+          "joinTimeout": 224986,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 204,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4251,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 5261,
+          "role": "send",
+          "peer": "4b8f16fd4640"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 5456,
+          "role": "send",
+          "peer": "4b8f16fd4640",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 5542,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 17663,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 127,
+            "mtu": 1200,
+            "retransmits": 27,
+            "rtoCount": 0,
+            "fastRecoveries": 3,
+            "inflight": 0,
+            "packetsSent": 9153,
+            "packetsReceived": 9066,
+            "bytesSent": 10705725,
+            "bytesReceived": 232103
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795813200016,
+      "endedAtEpochMs": 1795813219508
+    },
+    {
+      "trial": 9,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9506,
+      "completedMs": 23709,
+      "transferMs": 14115,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 1171,
+        "mtu": 1200,
+        "retransmits": 3648,
+        "rtoCount": 1,
+        "fastRecoveries": 2,
+        "inflight": 0,
+        "packetsSent": 12771,
+        "packetsReceived": 5937,
+        "bytesSent": 14949477,
+        "bytesReceived": 155142
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 19,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 209,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:04:00.260Z",
+          "joinTimeout": 224992,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 209,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 5073,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9275,
+          "role": "send",
+          "peer": "49cf80da7f27"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9497,
+          "role": "send",
+          "peer": "49cf80da7f27",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9585,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 23700,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 1171,
+            "mtu": 1200,
+            "retransmits": 3648,
+            "rtoCount": 1,
+            "fastRecoveries": 2,
+            "inflight": 0,
+            "packetsSent": 12771,
+            "packetsReceived": 5937,
+            "bytesSent": 14949477,
+            "bytesReceived": 155142
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795813440009,
+      "endedAtEpochMs": 1795813464567
+    },
+    {
+      "trial": 10,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9529,
+      "completedMs": 30546,
+      "transferMs": 20890,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 773,
+        "mtu": 1200,
+        "retransmits": 2141,
+        "rtoCount": 5,
+        "fastRecoveries": 5,
+        "inflight": 0,
+        "packetsSent": 11268,
+        "packetsReceived": 11121,
+        "bytesSent": 13183373,
+        "bytesReceived": 301807
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 20,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 191,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:08:00.242Z",
+          "joinTimeout": 224990,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 191,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4373,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9267,
+          "role": "send",
+          "peer": "9cab394bf770"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9518,
+          "role": "send",
+          "peer": "9cab394bf770",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9645,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 30535,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 773,
+            "mtu": 1200,
+            "retransmits": 2141,
+            "rtoCount": 5,
+            "fastRecoveries": 5,
+            "inflight": 0,
+            "packetsSent": 11268,
+            "packetsReceived": 11121,
+            "bytesSent": 13183373,
+            "bytesReceived": 301807
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795813680011,
+      "endedAtEpochMs": 1795813711729
+    },
+    {
+      "trial": 11,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 6084,
+      "completedMs": 19655,
+      "transferMs": 13477,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 124,
+        "mtu": 1200,
+        "retransmits": 2252,
+        "rtoCount": 2,
+        "fastRecoveries": 3,
+        "inflight": 0,
+        "packetsSent": 11379,
+        "packetsReceived": 11297,
+        "bytesSent": 13313465,
+        "bytesReceived": 343135
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 21,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 204,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:12:00.271Z",
+          "joinTimeout": 224996,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 204,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4708,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 5881,
+          "role": "send",
+          "peer": "343718e3d45f"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 6078,
+          "role": "send",
+          "peer": "343718e3d45f",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 6172,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 19649,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 124,
+            "mtu": 1200,
+            "retransmits": 2252,
+            "rtoCount": 2,
+            "fastRecoveries": 3,
+            "inflight": 0,
+            "packetsSent": 11379,
+            "packetsReceived": 11297,
+            "bytesSent": 13313465,
+            "bytesReceived": 343135
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795813920006,
+      "endedAtEpochMs": 1795813940999
+    },
+    {
+      "trial": 12,
+      "outcome": "connection-lost",
+      "code": "ERR_CONNECTION",
+      "exit": 1,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9233,
+      "completedMs": null,
+      "transferMs": null,
+      "bytes": 9895936,
+      "sha256": null,
+      "phase": "send",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 896,
+        "mtu": 1200,
+        "retransmits": 22424,
+        "rtoCount": 13,
+        "fastRecoveries": 3,
+        "inflight": 4264139,
+        "packetsSent": 30799,
+        "packetsReceived": 4676,
+        "bytesSent": 36075326,
+        "bytesReceived": 211803
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 10,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 155,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:16:00.202Z",
+          "joinTimeout": 224993,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 155,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4425,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9044,
+          "role": "send",
+          "peer": "522812cfd553"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9225,
+          "role": "send",
+          "peer": "522812cfd553",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 10468,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "failed",
+          "ms": 37314,
+          "role": "send",
+          "code": "ERR_CONNECTION",
+          "message": "FAILED: the receiver disconnected after 9895936 of 10485760 bytes were sent. This connection went through a relay, which can end a connection on a limit of its own, such as a cap on bytes or time, as well as lose it the way any path can. If the receiver kept the part that arrived, send the file again with a new code, received into the same folder, and only the rest is sent.",
+          "bytes": 9895936,
+          "phase": "send",
+          "size": 10485760,
+          "socketError": "connection timed out",
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 896,
+            "mtu": 1200,
+            "retransmits": 22424,
+            "rtoCount": 13,
+            "fastRecoveries": 3,
+            "inflight": 4264139,
+            "packetsSent": 30799,
+            "packetsReceived": 4676,
+            "bytesSent": 36075326,
+            "bytesReceived": 211803
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795814160008,
+      "endedAtEpochMs": 1795814199253
+    },
+    {
+      "trial": 13,
+      "outcome": "connection-lost",
+      "code": "ERR_CONNECTION",
+      "exit": 1,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9427,
+      "completedMs": null,
+      "transferMs": null,
+      "bytes": 10485760,
+      "sha256": null,
+      "phase": "result",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 3927,
+        "mtu": 1200,
+        "retransmits": 16320,
+        "rtoCount": 8,
+        "fastRecoveries": 2,
+        "inflight": 2381788,
+        "packetsSent": 25445,
+        "packetsReceived": 6707,
+        "bytesSent": 29779413,
+        "bytesReceived": 192183
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 22,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 139,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:20:00.175Z",
+          "joinTimeout": 224984,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 139,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 5099,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9194,
+          "role": "send",
+          "peer": "bdf75b549fb0"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9411,
+          "role": "send",
+          "peer": "bdf75b549fb0",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9525,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "failed",
+          "ms": 71880,
+          "role": "send",
+          "code": "ERR_CONNECTION",
+          "message": "FAILED: every byte was sent, but the receiver disconnected before confirming the file. Whether it was saved is unknown -- check the receiver's output before sending again. This connection went through a relay, which can end a connection on a limit of its own, such as a cap on bytes or time, as well as lose it the way any path can.",
+          "bytes": 10485760,
+          "phase": "result",
+          "size": 10485760,
+          "socketError": "connection timed out",
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 3927,
+            "mtu": 1200,
+            "retransmits": 16320,
+            "rtoCount": 8,
+            "fastRecoveries": 2,
+            "inflight": 2381788,
+            "packetsSent": 25445,
+            "packetsReceived": 6707,
+            "bytesSent": 29779413,
+            "bytesReceived": 192183
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795814400016,
+      "endedAtEpochMs": 1795814473068
+    },
+    {
+      "trial": 14,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 4529,
+      "completedMs": 14858,
+      "transferMs": 10229,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 198,
+        "mtu": 1200,
+        "retransmits": 120,
+        "rtoCount": 0,
+        "fastRecoveries": 13,
+        "inflight": 0,
+        "packetsSent": 9240,
+        "packetsReceived": 9078,
+        "bytesSent": 10814601,
+        "bytesReceived": 314603
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 20,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 158,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:24:00.177Z",
+          "joinTimeout": 224999,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 158,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 3558,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 4329,
+          "role": "send",
+          "peer": "cf8867c0fab9"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 4528,
+          "role": "send",
+          "peer": "cf8867c0fab9",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 4628,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 14857,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 198,
+            "mtu": 1200,
+            "retransmits": 120,
+            "rtoCount": 0,
+            "fastRecoveries": 13,
+            "inflight": 0,
+            "packetsSent": 9240,
+            "packetsReceived": 9078,
+            "bytesSent": 10814601,
+            "bytesReceived": 314603
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795814640001,
+      "endedAtEpochMs": 1795814655894
+    },
+    {
+      "trial": 15,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 6182,
+      "completedMs": 17790,
+      "transferMs": 11496,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 185,
+        "mtu": 1200,
+        "retransmits": 23,
+        "rtoCount": 1,
+        "fastRecoveries": 6,
+        "inflight": 0,
+        "packetsSent": 9146,
+        "packetsReceived": 9048,
+        "bytesSent": 10700977,
+        "bytesReceived": 244029
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 24,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 166,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:28:00.191Z",
+          "joinTimeout": 224999,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 166,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4296,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 5972,
+          "role": "send",
+          "peer": "634f67e4ed94"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 6181,
+          "role": "send",
+          "peer": "634f67e4ed94",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 6293,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 17789,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 185,
+            "mtu": 1200,
+            "retransmits": 23,
+            "rtoCount": 1,
+            "fastRecoveries": 6,
+            "inflight": 0,
+            "packetsSent": 9146,
+            "packetsReceived": 9048,
+            "bytesSent": 10700977,
+            "bytesReceived": 244029
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795814880001,
+      "endedAtEpochMs": 1795814898678
+    },
+    {
+      "trial": 16,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 6622,
+      "completedMs": 18220,
+      "transferMs": 11479,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 137,
+        "mtu": 1200,
+        "retransmits": 13,
+        "rtoCount": 1,
+        "fastRecoveries": 6,
+        "inflight": 0,
+        "packetsSent": 9135,
+        "packetsReceived": 9065,
+        "bytesSent": 10688200,
+        "bytesReceived": 191501
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 36,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 173,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:32:00.226Z",
+          "joinTimeout": 224991,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 174,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4304,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 5511,
+          "role": "send",
+          "peer": "8774248ffd9a"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 6613,
+          "role": "send",
+          "peer": "8774248ffd9a",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 6732,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 18211,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 137,
+            "mtu": 1200,
+            "retransmits": 13,
+            "rtoCount": 1,
+            "fastRecoveries": 6,
+            "inflight": 0,
+            "packetsSent": 9135,
+            "packetsReceived": 9065,
+            "bytesSent": 10688200,
+            "bytesReceived": 191501
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795815120009,
+      "endedAtEpochMs": 1795815139260
+    },
+    {
+      "trial": 17,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 10491,
+      "completedMs": 24459,
+      "transferMs": 13840,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 272,
+        "mtu": 1200,
+        "retransmits": 12,
+        "rtoCount": 1,
+        "fastRecoveries": 5,
+        "inflight": 0,
+        "packetsSent": 9135,
+        "packetsReceived": 9017,
+        "bytesSent": 10686992,
+        "bytesReceived": 187144
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 41,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 167,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:36:00.208Z",
+          "joinTimeout": 225001,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 167,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 5471,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9290,
+          "role": "send",
+          "peer": "68bbeb4d61c2"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 10491,
+          "role": "send",
+          "peer": "68bbeb4d61c2",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 10619,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 24459,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 272,
+            "mtu": 1200,
+            "retransmits": 12,
+            "rtoCount": 1,
+            "fastRecoveries": 5,
+            "inflight": 0,
+            "packetsSent": 9135,
+            "packetsReceived": 9017,
+            "bytesSent": 10686992,
+            "bytesReceived": 187144
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795815360000,
+      "endedAtEpochMs": 1795815386569
+    },
+    {
+      "trial": 18,
+      "outcome": "ok",
+      "code": null,
+      "exit": 0,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9777,
+      "completedMs": 27290,
+      "transferMs": 17365,
+      "bytes": 10485760,
+      "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 210,
+        "mtu": 1200,
+        "retransmits": 3686,
+        "rtoCount": 1,
+        "fastRecoveries": 4,
+        "inflight": 0,
+        "packetsSent": 12816,
+        "packetsReceived": 12500,
+        "bytesSent": 14994161,
+        "bytesReceived": 710428
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 28,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 192,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:40:00.239Z",
+          "joinTimeout": 224998,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 193,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 7041,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9529,
+          "role": "send",
+          "peer": "731e19abc887"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9774,
+          "role": "send",
+          "peer": "731e19abc887",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9922,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "done",
+          "ms": 27287,
+          "role": "send",
+          "name": "test.bin",
+          "declaredName": "test.bin",
+          "size": 10485760,
+          "sha256": "931547114704582607aa84d24a2f27103dc5df32c1dce6a441be25dcaa205c62",
+          "resumedFrom": 0,
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 210,
+            "mtu": 1200,
+            "retransmits": 3686,
+            "rtoCount": 1,
+            "fastRecoveries": 4,
+            "inflight": 0,
+            "packetsSent": 12816,
+            "packetsReceived": 12500,
+            "bytesSent": 14994161,
+            "bytesReceived": 710428
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795815600003,
+      "endedAtEpochMs": 1795815628341
+    },
+    {
+      "trial": 19,
+      "outcome": "connection-lost",
+      "code": "ERR_CONNECTION",
+      "exit": 1,
+      "signal": null,
+      "killed": false,
+      "connectedMs": 9306,
+      "completedMs": null,
+      "transferMs": null,
+      "bytes": 10485760,
+      "sha256": null,
+      "phase": "result",
+      "path": {
+        "relayed": true,
+        "remoteKind": "public",
+        "rttMs": 5400,
+        "mtu": 1200,
+        "retransmits": 3004,
+        "rtoCount": 8,
+        "fastRecoveries": 2,
+        "inflight": 2964,
+        "packetsSent": 12141,
+        "packetsReceived": 10190,
+        "bytesSent": 14148921,
+        "bytesReceived": 397567
+      },
+      "contract": [],
+      "candidates": 1,
+      "dropped": [],
+      "badConfirmations": 0,
+      "warnings": [
+        "not-anonymous",
+        "holepunch-failed"
+      ],
+      "progressEvents": 24,
+      "events": [
+        {
+          "v": 1,
+          "event": "start",
+          "ms": 183,
+          "role": "send",
+          "version": "0.1.2",
+          "time": "2026-11-27T21:44:00.227Z",
+          "joinTimeout": 224994,
+          "refreshInterval": 4000,
+          "stream": false,
+          "relay": true,
+          "refusePeerRelay": false
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 183,
+          "role": "send",
+          "kind": "not-anonymous",
+          "message": "not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop's topic"
+        },
+        {
+          "v": 1,
+          "event": "warning",
+          "ms": 4323,
+          "role": "send",
+          "kind": "holepunch-failed",
+          "message": "a peer was found, but the hole punch to it failed. Trying the relay given with --relay instead"
+        },
+        {
+          "v": 1,
+          "event": "candidate",
+          "ms": 9067,
+          "role": "send",
+          "peer": "6dcc251b38e7"
+        },
+        {
+          "v": 1,
+          "event": "paired",
+          "ms": 9299,
+          "role": "send",
+          "peer": "6dcc251b38e7",
+          "relayed": true
+        },
+        {
+          "v": 1,
+          "event": "accepted",
+          "ms": 9400,
+          "role": "send",
+          "resumeFrom": 0
+        },
+        {
+          "v": 1,
+          "event": "failed",
+          "ms": 101548,
+          "role": "send",
+          "code": "ERR_CONNECTION",
+          "message": "FAILED: every byte was sent, but the receiver disconnected before confirming the file. Whether it was saved is unknown -- check the receiver's output before sending again. This connection went through a relay, which can end a connection on a limit of its own, such as a cap on bytes or time, as well as lose it the way any path can.",
+          "bytes": 10485760,
+          "phase": "result",
+          "size": 10485760,
+          "socketError": "connection timed out",
+          "connection": {
+            "relayed": true,
+            "remoteKind": "public",
+            "rttMs": 5400,
+            "mtu": 1200,
+            "retransmits": 3004,
+            "rtoCount": 8,
+            "fastRecoveries": 2,
+            "inflight": 2964,
+            "packetsSent": 12141,
+            "packetsReceived": 10190,
+            "bytesSent": 14148921,
+            "bytesReceived": 397567
+          }
+        }
+      ],
+      "otherLines": [],
+      "startedAtEpochMs": 1795815840007,
+      "endedAtEpochMs": 1795815942945
+    }
+  ],
+  "summary": {
+    "succeeded": 15,
+    "trials": 20,
+    "skipped": 0,
+    "rate": 0.75,
+    "wilson95": {
+      "low": 0.531299122381256,
+      "high": 0.8881382985923343
+    },
+    "connectedMs": {
+      "median": 9290,
+      "p90": 10545,
+      "min": 4529,
+      "max": 14390
+    },
+    "completedMs": {
+      "median": 19790,
+      "p90": 27290,
+      "min": 14858,
+      "max": 30546
+    },
+    "transferMs": {
+      "median": 11496,
+      "p90": 17365,
+      "min": 10173,
+      "max": 20890
+    },
+    "failures": {
+      "connection-lost": 5
+    },
+    "contractViolations": [],
+    "crossCheckDisagreed": [],
+    "badConfirmations": 0,
+    "unacknowledged": [],
+    "holepunchRefused": [],
+    "holepunchFailed": [],
+    "relayed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  }
+}

@@ -153,7 +153,7 @@ has all 21).
 | Q-05 independent cryptographic review | After W17 | Reviewing a moving spec wastes the review. |
 | Q-07 Windows as a required CI leg | Stage 3 | Documented as unsupported for security purposes until then (W16). |
 | Q-09 length padding, re-announce back-off | Padding: only if file-size confidentiality becomes a stated goal. Back-off: after W14 | Padding is a protocol change, a negotiated capability and a new message type, since v2 has nowhere to carry it. Back-off changes nothing on the wire, but it matters only for a join timeout the user lengthens, and the 4 s refresh was set by measurement. |
-| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists, experimentally, since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. It stays experimental until the problems the relay trials of 2026-11-13 and 2026-11-24 left open are resolved: relayed attempts that close before the handshake, and transfers lost mid-file in one direction. Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
+| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists, experimentally, since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. It stays experimental until the problems the relay trials of 2026-11-13 and 2026-11-24 left open are resolved: relayed attempts that close before the handshake, which sluice's log of 2026-11-27 shows the side without `--relay` closing, and transfers lost mid-file in one direction, which the same log puts between the Mac and the relay. Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
 
 ---
 
@@ -222,14 +222,44 @@ the relay, up to 22 relayed pairing attempts in one failed drop, and
 both ends of a drop sometimes behind one VPN exit address, so limits per
 IP must allow for shared addresses.
 
-Sluice's first version, which logs each pairing, is built, and on
-2026-11-27 a trial through it on DigitalOcean began, with the CLIs at
-`57eee5f`. The order from here:
+Sluice's first version, which logs each pairing, ran its first trial on
+2026-11-27, on the same server and the same kind of pair as 2026-11-24:
+both exits randomized, so every drop went through the relay, with the
+CLIs at `57eee5f`. It matched Pear's total, 35 of 40, with no failure
+before the handshake and the slowest connect 96 s against 171 s. Its log
+answered both open questions' "where", and neither one's "why":
 
-1. **Compare the sluice run with the Pear runs.** It has to settle the
-   relayed attempts that close before the handshake; until it does,
-   `--relay` stays experimental. The same run is the real-network check
-   of the `Duplicate connection` fix.
+- **The relayed attempts that close before the handshake are closed by
+  the side without `--relay`.** 25 of them, in 4 trials, all
+  Linux → macOS. Each was a pairing sluice matched, and in each Linux's
+  leg connected, sent one 20-byte packet, and reset within 1 ms. Linux's
+  JSON reports none of them as candidates, so they close below Adhal's
+  handlers, in hyperdht or Hyperswarm. Earlier runs saw them only from
+  the Mac, because only the side with `--relay` reports relayed
+  candidates.
+- **The transfers lost mid-file are lost between the Mac and the
+  relay.** Four, and one more whose RESULT was lost, all macOS → Linux.
+  Sluice delivered at least 98.9% of what it received to Linux in all 40
+  transfers. In two failures, about half of what the Mac put on the wire
+  never reached sluice, and in all five nothing more from the Mac arrived
+  after 16 to 25 s. With 2026-11-25's direct paths, that places it on the
+  Mac's side, between the Mac and the internet, not at the relay.
+
+The same run had no punch succeed, so it could not exercise the
+`Duplicate connection` fix, which stays unconfirmed. For sluice's caps
+it gave: 8.8 to 20.6 MB through the relay for one 10 MB drop, since
+retransmits pass through it, a longest pairing of 92.5 s, up to 18
+pairings in one drop, and one session per machine at a time.
+
+The order from here:
+
+1. **Find why the side without `--relay` closes its relayed streams.**
+   On Linux's side, in hyperdht or Hyperswarm; the `contention` warnings
+   in the worst trial suggest Hyperswarm's tie-break, as in the testnet's
+   pairing stall, but that is unchecked. Until it is understood,
+   `--relay` stays experimental. A run on a pair where some punches
+   succeed, like 2026-11-25's, is still needed to confirm the
+   `Duplicate connection` fix.
 2. **Implement sluice's caps, then test and verify them.** Sluice stays
    experimental until they are.
 3. **Publish sluice on npm as `sluice-relay`.** Caps tested and verified
