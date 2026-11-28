@@ -9,7 +9,7 @@ measured, and what is still unknown.
 
 Each fact is marked **verified** (checked in code, a test, or a measured
 run, with where) or **to check** (believed, not yet shown). As of
-2026-11-25.
+2026-11-27.
 
 ## 1. The contract: speak blind-relay over hyperdht
 
@@ -36,8 +36,9 @@ wire-compatible with Adhal if it is wire-compatible with Pear's
   the same major version.
 
 Nothing in Adhal changes for a different host. **Verified** on real
-networks with Pear's relay (2026-11-13 and 2026-11-24 trials, below), and
-on a testnet with the Node host above.
+networks with Pear's relay (2026-11-13 and 2026-11-24 trials, below),
+with sluice 0.1.0 (2026-11-27, below), and on a testnet with the Node
+host above.
 
 ## 2. How Adhal uses a relay
 
@@ -105,22 +106,27 @@ All of this is the host's to decide; Adhal sets none of it
 
 ## 4. Measured: what real relayed drops look like
 
-Two runs of 40 trials of 10 MB, Linux on Starlink and macOS on Comcast,
-both on ProtonVPN, so both NATs randomized, through Pear's relay on a
-DigitalOcean server ([`ARCHITECTURE.md`](ARCHITECTURE.md), Measured on
-real networks; the run directories under `docs/trials/20261114T0152Z` and
-`docs/trials/20261125T0147Z`). A third run, on 2026-11-25
+Three runs of 40 trials of 10 MB, Linux on Starlink and macOS on
+Comcast, both on ProtonVPN, so both NATs randomized, on one DigitalOcean
+server: two through Pear's relay and one through sluice 0.1.0, with its
+pairing log on ([`ARCHITECTURE.md`](ARCHITECTURE.md), Measured on real
+networks; the run directories under `docs/trials/20261114T0152Z`,
+`docs/trials/20261125T0147Z`, and `docs/trials/20261127T2027Z`, the last
+with sluice's log, addresses replaced). Another run, on 2026-11-25
 (`docs/trials/20261126T0056Z`), is not in the table: the Mac's exit
 server gave a consistent NAT, so 27 of 39 drops connected directly and
 only 12 through the relay, with connects at most 21.9 s.
 
-| | 2026-11-13 | 2026-11-24 |
-| --- | --- | --- |
-| Completed, per role | 38 of 40 | 35 of 40 |
-| Throughput through the relay, transfer medians | about 0.75 to 0.87 MB/s | about 0.72 to 0.81 MB/s |
-| Relay dials in a drop that failed | 22 | 20 and 20 |
-| Connect, drops that lost no relayed attempt | about 6 to 19 s | 5 to 17 s |
-| Connect, drops that lost some | up to 127 s | 21 to 171 s |
+| | 2026-11-13, Pear | 2026-11-24, Pear | 2026-11-27, sluice |
+| --- | --- | --- | --- |
+| Completed, per role | 38 of 40 | 35 of 40 | 35 of 40 senders, 36 of 40 receivers |
+| Throughput through the relay, transfer medians | about 0.75 to 0.87 MB/s | about 0.72 to 0.81 MB/s | about 0.74 to 0.78 MB/s |
+| Relay dials in a drop that failed | 22 | 20 and 20 | 1: every failure was mid-file |
+| Most pairings in one drop | not measured | not measured | 18, 17 of them closed early |
+| Connect, drops that lost no relayed attempt | about 6 to 19 s | 5 to 17 s | 4.5 to 16.1 s |
+| Connect, drops that lost some | up to 127 s | 21 to 171 s | 19.6 to 96.0 s |
+| Bytes through the relay in one pairing, both legs | not measured | not measured | 8.8 to 20.6 MB (median 11.2 MB) |
+| Longest pairing | not measured | not measured | 92.5 s |
 
 What this means for a host's limits:
 
@@ -131,29 +137,47 @@ What this means for a host's limits:
   machines were behind one ProtonVPN exit server. VPN exits and carrier
   NAT put many users behind one address. Limits per IP must be generous,
   and a pairing whose two legs share an address should count once.
+- **A pairing carries more than the file.** Retransmits pass through the
+  relay, so a 10 MB drop's pairing carried up to 20.6 MB on 2026-11-27. A
+  byte cap per pairing needs about twice the largest file a group wants
+  to allow, or it cuts off a drop on a bad path that would have finished.
 - **A 10 GB file at the measured throughput takes about 3.5 hours.** A
   duration cap below the transfers a group wants to allow cuts them off.
   Resume makes that recoverable, not free.
 
 ## 5. Open problems a host can help with
 
-- **Relayed attempts that close before the handshake.** On the side that
-  named the relay, a relayed connection opens and then closes (reset, or
-  closed with no error) before the readiness handshake; the other side
-  never sees it. It caused one failure per direction on 2026-11-24, and
-  every slow connect. Matching the hyperdht versions did not remove it.
-  Pear's relay reports only totals, so the relay's view is missing. **A
-  host that logs each pairing would show where it dies.** Per pairing:
-  when each side's pair request arrived, matched or expired, the first
-  byte each way, bytes each way, which leg closed first and how, and any
-  stream error. That logging holds IP addresses and timing, so it should
-  be opt-in, kept briefly, and off by default.
+A host's pairing log is what located both of these. Sluice's, on
+2026-11-27, recorded per pairing when each side's request arrived, when
+each leg connected, its first and last packet, bytes and packets in,
+which leg closed first, and how. That logging holds IP addresses and
+timing, so it should be opt-in, kept briefly, and off by default, as
+sluice's is.
+
+- **Relayed attempts that close before the handshake.** The side that
+  named the relay sees a relayed connection open and then close (reset,
+  or closed with no error) before the readiness handshake. It caused one
+  failure per direction on 2026-11-24, and every slow connect. Matching
+  the hyperdht versions did not remove it, and neither did changing the
+  relay: through sluice it happened 25 times in 4 drops, all
+  Linux → macOS, though none failed. **Verified** in sluice's log: the
+  side *without* `--relay` closes them. Each was a pairing the relay
+  matched. The other side's leg connected, sent one 20-byte packet, and
+  reset within 1 ms, while the relay ended none of them. That side's
+  Adhal never reported them, so they close in its hyperdht or
+  Hyperswarm. **To check:** why. It's Adhal's to find, not the host's.
 - **Transfers lost mid-file in one direction.** On 2026-11-24, three
   transfers macOS → Linux died 18 to 29 s in, with the sender's RTT at 1
-  to 12 s, to a transport timeout or reset. On 2026-11-25 the same
-  direction's sender RTT passed 1 s on direct connections too, so the
-  queue is on the path from the Mac, not at the relay. A host's byte
-  counts and timing can still say which side of the relay it sits on.
+  to 12 s, to a transport timeout or reset. On 2026-11-27, through sluice,
+  four more did, and one whose confirmation was lost. **Verified** in
+  sluice's byte counts: the loss is between the Mac and the relay. The
+  relay delivered at least 98.9% of what it received to Linux in all 40
+  transfers. In two failures, about half of what the Mac put on the wire
+  never reached the relay, and in all five nothing more from the Mac
+  arrived after 16 to 25 s. With 2026-11-25's direct connections, where
+  the same RTTs appeared, that puts it on the Mac's side, between the Mac
+  and the internet. A host can't fix it, but its byte counts are how a
+  host can show that a lost transfer wasn't its doing.
 
 ## 6. Testing a host against Adhal
 
