@@ -254,9 +254,10 @@ pairings in one drop, and one session per machine at a time.
 The order from here:
 
 1. **Find why the side without `--relay` closes its relayed streams.**
-   On Linux's side, in hyperdht or Hyperswarm; the `contention` warnings
-   in the worst trial suggest Hyperswarm's tie-break, as in the testnet's
-   pairing stall, but that is unchecked. Until it is understood,
+   On Linux's side, in hyperdht or Hyperswarm. The 20-byte packet fits a
+   stream destroyed as it connected, so the connection attempt that owned
+   it was most likely gone before the pairing matched; that is unchecked.
+   Until it is understood,
    `--relay` stays experimental. A run on a pair where some punches
    succeed, like 2026-11-25's, is still needed to confirm the
    `Duplicate connection` fix.
