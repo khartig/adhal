@@ -240,6 +240,7 @@ and nothing in it changes what the drop's outcome means.
 | `inflight` | number | Bytes sent and not yet acknowledged when the drop ended. Nonzero on a `failed` means the peer never acknowledged the last data sent. |
 | `packetsSent`, `packetsReceived` | number | Packets each way, this side's count. |
 | `bytesSent`, `bytesReceived` | number | Bytes each way on the wire, framing and encryption included. |
+| `duplicatesRefused` | number | Second connections from the paired peer that this side closed to keep this one. Not a transport counter: Hyperswarm would otherwise have closed the drop's connection in their favor ([`PROTOCOL.md`](PROTOCOL.md), `keepHeldConnections`). Usually 0. Added 2026-11-27. |
 
 The values come from the transport and are not part of the protocol, so
 read them as measurements, not as fields with a fixed meaning across

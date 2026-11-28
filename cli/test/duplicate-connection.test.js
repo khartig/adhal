@@ -35,7 +35,8 @@ const {
   receiveFile,
   topicFromNameplate,
   generateCode,
-  splitCode
+  splitCode,
+  connectionStats
 } = require('@ad-hal/engine')
 const { slow } = require('../test-helpers/tiers')
 
@@ -120,5 +121,19 @@ for (const direction of ['receiver to sender', 'sender to receiver']) {
     const [received, sent] = await transfer(pair, sourcePath, outputDir)
     assert.equal(sent.sha256, sha256)
     assert.equal(received.sha256, sha256)
+
+    // The refusal is reported on the connection it protected, on the side
+    // that refused: what a real-network run reads to know the hold acted.
+    const [refusing, other] = direction === 'receiver to sender'
+      ? [pair.tx.socket, pair.rx.socket]
+      : [pair.rx.socket, pair.tx.socket]
+    assert.equal(connectionStats(refusing)?.duplicatesRefused, 1, 'the side that refused counts it')
+    assert.equal(connectionStats(other)?.duplicatesRefused, 0, 'the other side refused nothing')
   })
 }
+
+test('a connection that refused no duplicate reports 0, and one without a raw stream reports nothing', () => {
+  assert.equal(connectionStats({}), null)
+  const rawStream = { remoteHost: '203.0.113.7', rtt: 1, mtu: 1200, retransmits: 0, rtoCount: 0, fastRecoveries: 0, inflight: 0, packetsTransmitted: 1, packetsReceived: 1, bytesTransmitted: 1, bytesReceived: 1 }
+  assert.equal(connectionStats({ rawStream })?.duplicatesRefused, 0)
+})

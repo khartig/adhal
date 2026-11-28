@@ -414,8 +414,16 @@ function relayAttemptsOf (swarm) {
 // does not dial a key it already has a connection to (_connect), and one
 // already in flight is the "existing" when the peer's connection arrives.
 // cli/test/duplicate-connection.test.js fails if an upgrade moves the hook.
+//
+// Each refusal is counted against the held connection it protected, and
+// connectionStats reports the count as `duplicatesRefused`. The bug this
+// guards against ended 1 drop in 40 on real networks, so a run of 40 with
+// no failure would be little evidence the hold works. A drop that refused a
+// duplicate and still completed is.
 /** @type {WeakMap<object, Map<string, any>>} */
 const heldConnections = new WeakMap()
+/** @type {WeakMap<object, number>} held connection -> second connections refused on its behalf */
+const duplicatesRefused = new WeakMap()
 
 /** @param {any} swarm */
 function keepHeldConnections (swarm) {
@@ -430,6 +438,7 @@ function keepHeldConnections (swarm) {
     const existing = key ? held.get(Buffer.from(key).toString('hex')) : undefined
     if (existing && existing !== socket && !existing.destroyed) {
       if (typeof existing.sendKeepAlive === 'function') existing.sendKeepAlive()
+      duplicatesRefused.set(existing, (duplicatesRefused.get(existing) || 0) + 1)
       socket.on('error', () => {})
       socket.destroy(new Error('Duplicate connection'))
       return
@@ -1016,9 +1025,11 @@ function addressKind (host) {
 // Safe to call after the socket has closed: the counters live in a buffer
 // UDX allocates on the JS side. `rttMs` is UDX's smoothed RTT. null for
 // anything without a raw stream, such as a test's duplex pair.
+// `duplicatesRefused` is not UDX's: it is how many second connections from
+// the peer this side closed to keep this one (keepHeldConnections).
 /**
  * @param {any} socket
- * @returns {{ relayed: boolean | null, remoteKind: string | null, rttMs: number, mtu: number, retransmits: number, rtoCount: number, fastRecoveries: number, inflight: number, packetsSent: number, packetsReceived: number, bytesSent: number, bytesReceived: number } | null}
+ * @returns {{ relayed: boolean | null, remoteKind: string | null, rttMs: number, mtu: number, retransmits: number, rtoCount: number, fastRecoveries: number, inflight: number, packetsSent: number, packetsReceived: number, bytesSent: number, bytesReceived: number, duplicatesRefused: number } | null}
  */
 function connectionStats (socket) {
   const raw = socket && socket.rawStream
@@ -1037,7 +1048,8 @@ function connectionStats (socket) {
     packetsSent: raw.packetsTransmitted,
     packetsReceived: raw.packetsReceived,
     bytesSent: raw.bytesTransmitted,
-    bytesReceived: raw.bytesReceived
+    bytesReceived: raw.bytesReceived,
+    duplicatesRefused: duplicatesRefused.get(socket) || 0
   }
 }
 

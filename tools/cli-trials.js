@@ -342,13 +342,15 @@ function readRun ({ events, status, killed }, { independentSha256 = null } = {})
  * The short form of a trial's transport counters for its log line, in
  * scratch-trials.js's words, plus what was still unacknowledged at the
  * end. Retransmits, RTOs, and inflight are the ones to read beside a slow
- * or failed trial.
+ * or failed trial. `dup` is how many second connections from the peer this
+ * side refused to keep the drop's (keepHeldConnections in the engine).
  * @param {any} p
  */
 function pathInfo (p) {
   if (!p) return ''
   return ` path=${p.relayed ? 'relayed' : p.remoteKind ?? '?'} rtt=${p.rttMs}ms retx=${p.retransmits} rto=${p.rtoCount}` +
-    (p.inflight ? ` inflight=${p.inflight}` : '')
+    (p.inflight ? ` inflight=${p.inflight}` : '') +
+    (p.duplicatesRefused ? ` dup=${p.duplicatesRefused}` : '')
 }
 
 /**
@@ -445,7 +447,10 @@ function summarise (results, { role, seed }) {
     holepunchFailed: results.filter((r) => r.holepunchFailed).map((r) => r.trial),
     // Trials whose connection ended going through a relay. A relayed
     // success and a direct one are both `ok`; this is what tells them apart.
-    relayed: results.filter((r) => r.path && r.path.relayed === true).map((r) => r.trial)
+    relayed: results.filter((r) => r.path && r.path.relayed === true).map((r) => r.trial),
+    // Trials where this side refused a second connection from the peer to
+    // keep the drop's. One that still succeeded is the hold working.
+    duplicatesRefused: results.filter((r) => r.path && r.path.duplicatesRefused > 0).map((r) => r.trial)
   }
   /** @type {Map<string, number>} */
   const kinds = new Map()
@@ -482,6 +487,9 @@ function summarise (results, { role, seed }) {
   }
   if (summary.relayed.length) {
     lines.push(`relayed: ${summary.relayed.length} of the trials that paired ended going through a relay (trial(s) ${summary.relayed.map((t) => t + 1).join(', ')})`)
+  }
+  if (summary.duplicatesRefused.length) {
+    lines.push(`trial(s) ${summary.duplicatesRefused.map((t) => t + 1).join(', ')}: refused a second connection from the peer to keep the drop's`)
   }
   if (summary.unacknowledged.length) {
     lines.push(`trial(s) ${summary.unacknowledged.map((t) => t + 1).join(', ')}: saved and verified here, but the sender never acknowledged RESULT`)
