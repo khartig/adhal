@@ -251,16 +251,44 @@ it gave: 8.8 to 20.6 MB through the relay for one 10 MB drop, since
 retransmits pass through it, a longest pairing of 92.5 s, up to 18
 pairings in one drop, and one session per machine at a time.
 
+The next run, the same evening (2026-11-27 PST, `docs/trials/20261128T0101Z`),
+used the 2026-11-25 kind of pair, the Mac's exit consistent, with the
+relay trace (`tools/relay-trace-preload.js`) loaded on both machines.
+40 of 40, 12 through the relay. It answered the first question's "why".
+**Hyperswarm's tie-break for duplicate connections closes the relayed
+attempts.** Only the side with `--relay` dials through the relay, so on
+the other side a relayed connection always arrives as a server
+connection, while that side's own punch to the peer is still going.
+Hyperswarm keeps one of the two by key order alone
+(hyperswarm/index.js, `_handleServerConnection`), and a dial that hasn't
+connected never counts as outdated. So for half of all drops it destroys
+the relayed connection, already up, in favor of a dial that may never
+connect. The trace shows all 17 early closes that way, 1 to 5 ms after
+the relay paired them, and the key order predicts all 15 run B drops
+that reached the relay before a punch succeeded. Here those punches
+connected, because the Mac's exit was consistent. With both exits
+randomized, as on 2026-11-27, they can't, which most likely explains
+that run's repeated closes and slow connects. The fix, drafted on
+2026-11-29 (`waitForOwnPunch`), holds such a connection back until the
+dial settles: closed as before if the dial opens, kept if it fails. It's
+reported as `punchWaitMs`, `wait=` in trial lines. The run also never
+triggered the `Duplicate connection` fix (`duplicatesRefused` 0
+throughout), and showed the Mac's multi-second RTTs on direct paths
+again, so they belong to the Mac's side, not the relay.
+
 The order from here:
 
-1. **Find why the side without `--relay` closes its relayed streams.**
-   On Linux's side, in hyperdht or Hyperswarm. The 20-byte packet fits a
-   stream destroyed as it connected, so the connection attempt that owned
-   it was most likely gone before the pairing matched; that is unchecked.
-   Until it is understood,
-   `--relay` stays experimental. A run on a pair where some punches
-   succeed, like 2026-11-25's, is still needed to confirm the
-   `Duplicate connection` fix.
+1. **Confirm the fix for relayed connections that Hyperswarm's
+   tie-break closed (`waitForOwnPunch`) on real networks.** The cause is
+   found (2026-11-28's trace, above); the fix passes on stand-ins behind
+   the real Hyperswarm, not yet on a real pair. It needs a run with both
+   exits randomized, the pair where it matters, with the relay trace on.
+   It's confirmed when relayed trials show `wait=`, and the trace shows no
+   relayed connection closed by Hyperswarm's `_handleServerConnection`
+   while this side's dial was still punching. A run on a pair where some punches succeed is also still
+   needed to confirm the `Duplicate connection` fix (`dup=`), which no run
+   has yet triggered. Until both are confirmed, `--relay` stays
+   experimental.
 2. **Implement sluice's caps, then test and verify them.** Sluice stays
    experimental until they are.
 3. **Publish sluice on npm as `sluice-relay`.** Caps tested and verified

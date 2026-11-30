@@ -115,7 +115,12 @@ networks; the run directories under `docs/trials/20261114T0152Z`,
 with sluice's log, addresses replaced). Another run, on 2026-11-25
 (`docs/trials/20261126T0056Z`), is not in the table: the Mac's exit
 server gave a consistent NAT, so 27 of 39 drops connected directly and
-only 12 through the relay, with connects at most 21.9 s.
+only 12 through the relay, with connects at most 21.9 s. Nor is the
+run of 2026-11-27 evening (`docs/trials/20261128T0101Z`), on the same
+kind of pair through sluice: 40 of 40, 12 through the relay. Its
+pairings that carried a file moved 11.0 to 15.0 MB, both legs together
+(median 11.3 MB), the longest lasted 28.0 s, and the most in one drop
+was 4.
 
 | | 2026-11-13, Pear | 2026-11-24, Pear | 2026-11-27, sluice |
 | --- | --- | --- | --- |
@@ -165,7 +170,15 @@ sluice's is.
   matched. The other side's leg connected, sent one 20-byte packet, and
   reset within 1 ms, while the relay ended none of them. That side's
   Adhal never reported them, so they close in its hyperdht or
-  Hyperswarm. **To check:** why. It's Adhal's to find, not the host's.
+  Hyperswarm. **Verified** by the relay trace of the next run
+  (`docs/trials/20261128T0101Z`): Hyperswarm's tie-break for duplicate
+  connections closes them. On the side without `--relay`, a relayed
+  connection arrives as a server connection while that side's own punch
+  to the peer is still going, and Hyperswarm keeps one of the two by key
+  order alone, so for half of all drops it destroys the relayed one. The
+  20 bytes are the one packet its stream sent as it closed. Nothing a
+  host does causes or prevents it. The fix is Adhal's (`waitForOwnPunch`,
+  drafted 2026-11-29, not yet confirmed on real networks).
 - **Transfers lost mid-file in one direction.** On 2026-11-24, three
   transfers macOS → Linux died 18 to 29 s in, with the sender's RTT at 1
   to 12 s, to a transport timeout or reset. On 2026-11-27, through sluice,
