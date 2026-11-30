@@ -443,8 +443,118 @@ function keepHeldConnections (swarm) {
       socket.destroy(new Error('Duplicate connection'))
       return
     }
+    // See waitForOwnPunch. On release it comes back through here, so a
+    // hold taken meanwhile, or a new dial, is checked again.
+    if (waitForOwnPunch(swarm, socket, () => server.onconnection(socket))) return
     onconnection(socket)
   }
+}
+
+// AN INCOMING CONNECTION IS NOT THROWN AWAY FOR A DIAL THAT HAS NOT
+// CONNECTED (docs/trials/20261128T0101Z).
+//
+// When a server connection arrives from a peer this side is already
+// dialing, Hyperswarm keeps one of the two by key order alone
+// (hyperswarm/index.js, _handleServerConnection: `expectedInitiator`). The
+// existing one counts as outdated only once it has read and written, and
+// a dial still punching has done neither. So for half of all drops (the
+// keys are fresh per drop) an incoming connection that is already up is
+// destroyed in favor of a dial that may never connect. On real networks
+// that incoming connection is the relayed one: only the side that names
+// the relay dials through it, so on the other side a relayed connection
+// always arrives as a server connection, while that side's own punch is
+// still going. The relay trace of 2026-11-28 shows all 17 relayed
+// connections closed early that way, 1 to 5 ms after the relay paired
+// them, each for a dial still punching, and the key order predicts every
+// drop. Those dials connected, because one NAT was consistent. Where both
+// are randomized, a punch never connects, and every relayed connection
+// that arrives while it is going is lost.
+//
+// So when Hyperswarm would discard the incoming connection for a dial
+// that has not opened, the connection waits instead, until the dial
+// settles. If the dial opens, the incoming connection is closed as
+// Hyperswarm would have closed it, and both sides end on the dial, as
+// they do today. If the dial fails, Hyperswarm is given the incoming
+// connection with nothing to compare it to, and keeps it. Where
+// Hyperswarm would keep the incoming connection, nothing changes; it
+// closes the dial itself.
+//
+// Why wait, rather than prefer the incoming connection outright: both
+// sides decide independently, and key order is what makes them agree.
+// If each side kept the other's connection over its own unopened dial,
+// two dials that crossed would each be closed by the side that made the
+// other one, and the drop would lose both. Waiting changes the outcome
+// only once the dial has failed, when there is nothing left to agree on.
+//
+// The wait is bounded by the dial: hyperdht ends a punch that cannot
+// succeed. Meanwhile the waiting connection is up at the peer, which may
+// time it out (UNANSWERED_CONNECTION_MS, the handshake deadline); that is
+// network noise there, never counted against a drop. connectionStats
+// reports the wait as `punchWaitMs` on the connection that was let
+// through, so a run can show where this acted.
+//
+// This reads Hyperswarm's private `_allConnections`, where a dial is
+// listed from the moment it starts, and `connections`, where it is added
+// on 'open'. cli/test/punch-wait.test.js fails if an upgrade changes
+// either, or the tie-break this predicts.
+/** @type {WeakMap<object, number>} connection -> ms it waited for this side's own dial */
+const punchWaits = new WeakMap()
+
+/**
+ * Holds `socket` back while this side's own dial to the same peer is
+ * still punching and Hyperswarm would otherwise discard `socket` for it.
+ * Returns whether it did; `release` is called if the dial fails.
+ * @param {any} swarm
+ * @param {any} socket
+ * @param {() => void} release
+ * @returns {boolean}
+ */
+function waitForOwnPunch (swarm, socket, release) {
+  const all = swarm && swarm._allConnections
+  const open = swarm && swarm.connections
+  const key = socket && socket.remotePublicKey
+  if (!key || !all || typeof all.get !== 'function' || !open || typeof open.has !== 'function') return false
+  const dial = all.get(key)
+  if (!dial || dial === socket || dial.destroyed || !dial.isInitiator || open.has(dial)) return false
+  if (hyperswarmKeepsNew(dial, socket)) return false
+
+  const started = Date.now()
+  socket.on('error', () => {})
+  const cleanup = () => {
+    dial.removeListener('open', onOpen)
+    dial.removeListener('close', onClose)
+    socket.removeListener('close', cleanup)
+  }
+  const onOpen = () => {
+    cleanup()
+    if (socket.destroyed) return
+    if (typeof dial.sendKeepAlive === 'function') dial.sendKeepAlive()
+    socket.destroy(new Error('Duplicate connection'))
+  }
+  const onClose = () => {
+    cleanup()
+    if (socket.destroyed) return
+    punchWaits.set(socket, (punchWaits.get(socket) || 0) + (Date.now() - started))
+    release()
+  }
+  dial.once('open', onOpen)
+  dial.once('close', onClose)
+  socket.once('close', cleanup)
+  return true
+}
+
+/**
+ * Hyperswarm's tie-break for a server connection `conn` arriving while
+ * `existing` is listed for the same peer (hyperswarm 4.17.1 index.js,
+ * _handleServerConnection): whether it keeps `conn`.
+ * @param {any} existing
+ * @param {any} conn
+ * @returns {boolean}
+ */
+function hyperswarmKeepsNew (existing, conn) {
+  const existingIsOutdated = existing.rawBytesRead > 0 && existing.rawBytesWritten > 0
+  const expectedInitiator = Buffer.compare(Buffer.from(conn.publicKey), Buffer.from(conn.remotePublicKey)) > 0
+  return existingIsOutdated || expectedInitiator === conn.isInitiator
 }
 
 /**
@@ -1027,9 +1137,11 @@ function addressKind (host) {
 // anything without a raw stream, such as a test's duplex pair.
 // `duplicatesRefused` is not UDX's: it is how many second connections from
 // the peer this side closed to keep this one (keepHeldConnections).
+// Nor is `punchWaitMs`: how long this connection was held back while this
+// side's own dial to the peer was still punching (waitForOwnPunch).
 /**
  * @param {any} socket
- * @returns {{ relayed: boolean | null, remoteKind: string | null, rttMs: number, mtu: number, retransmits: number, rtoCount: number, fastRecoveries: number, inflight: number, packetsSent: number, packetsReceived: number, bytesSent: number, bytesReceived: number, duplicatesRefused: number } | null}
+ * @returns {{ relayed: boolean | null, remoteKind: string | null, rttMs: number, mtu: number, retransmits: number, rtoCount: number, fastRecoveries: number, inflight: number, packetsSent: number, packetsReceived: number, bytesSent: number, bytesReceived: number, duplicatesRefused: number, punchWaitMs: number } | null}
  */
 function connectionStats (socket) {
   const raw = socket && socket.rawStream
@@ -1049,7 +1161,8 @@ function connectionStats (socket) {
     packetsReceived: raw.packetsReceived,
     bytesSent: raw.bytesTransmitted,
     bytesReceived: raw.bytesReceived,
-    duplicatesRefused: duplicatesRefused.get(socket) || 0
+    duplicatesRefused: duplicatesRefused.get(socket) || 0,
+    punchWaitMs: punchWaits.get(socket) || 0
   }
 }
 

@@ -241,6 +241,7 @@ and nothing in it changes what the drop's outcome means.
 | `packetsSent`, `packetsReceived` | number | Packets each way, this side's count. |
 | `bytesSent`, `bytesReceived` | number | Bytes each way on the wire, framing and encryption included. |
 | `duplicatesRefused` | number | Second connections from the paired peer that this side closed to keep this one. Not a transport counter: Hyperswarm would otherwise have closed the drop's connection in their favor ([`PROTOCOL.md`](PROTOCOL.md), `keepHeldConnections`). Usually 0. Added 2026-11-27. |
+| `punchWaitMs` | number | How long, in milliseconds, this connection was held back because this side's own dial to the same peer was still punching, before the dial failed and this connection was kept. Not a transport counter: Hyperswarm would otherwise have closed this connection in favor of that dial ([`PROTOCOL.md`](PROTOCOL.md), `waitForOwnPunch`). Usually 0. Added 2026-11-29. |
 
 The values come from the transport and are not part of the protocol, so
 read them as measurements, not as fields with a fixed meaning across

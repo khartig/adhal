@@ -220,6 +220,18 @@ test('a trial that refused a second connection from the peer says so in its log 
   assert.ok(lines.some((l) => /^trial\(s\) 2: refused a second connection from the peer/.test(l)), lines.join('\n'))
 })
 
+test('a trial whose connection waited out this side\'s own punch says so in its log line and its summary', () => {
+  const connection = { relayed: true, remoteKind: 'public', rttMs: 90, mtu: 1200, retransmits: 0, rtoCount: 0, fastRecoveries: 0, inflight: 0, packetsSent: 9, packetsReceived: 8, bytesSent: 10, bytesReceived: 7, duplicatesRefused: 0, punchWaitMs: 0 }
+  assert.equal(pathInfo(connection), ' path=relayed rtt=90ms retx=0 rto=0', 'no wait, nothing said')
+  assert.equal(pathInfo({ ...connection, punchWaitMs: 4250 }), ' path=relayed rtt=90ms retx=0 rto=0 wait=4.3s')
+  const { lines, summary } = summarise([
+    { trial: 0, outcome: 'ok', contract: [], path: connection },
+    { trial: 1, outcome: 'ok', contract: [], path: { ...connection, punchWaitMs: 4250 } }
+  ], { role: 'receiver', seed: 's' })
+  assert.deepEqual(summary.punchWaited, [1])
+  assert.ok(lines.some((l) => /^trial\(s\) 2: the drop's connection waited for this side's own punch to fail/.test(l)), lines.join('\n'))
+})
+
 test('a no-peer carries the failed punches and the relay attempts from its final event', () => {
   const events = [ev('start'), ev('failed', { code: 'ERR_NO_PEER', message: 'x', bytes: null, holepunchFailed: 5, relayAttempts: 2 })]
   const read = readRun({ events, status: 1, killed: false })

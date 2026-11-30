@@ -454,6 +454,11 @@ The line also adds `dup=` when the side refused a second connection from
 the peer to keep the drop's (`duplicatesRefused`, from 2026-11-27), and
 the summary names those trials. A trial that refused one and still
 succeeded is the `Duplicate connection` fix working on a real network.
+It adds `wait=` when the drop's connection waited for this side's own
+punch to the peer to fail instead of being closed for it (`punchWaitMs`,
+from 2026-11-29), and the summary names those trials. A relayed trial
+with `wait=` is a relayed connection that Hyperswarm's tie-break used to
+close (docs/trials/20261128T0101Z).
 
 **Tracing relayed connections: `tools/relay-trace-preload.js`.** For
 finding what closes a relayed attempt before its handshake. Loaded into

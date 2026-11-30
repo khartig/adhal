@@ -131,6 +131,18 @@ pair on it: the sender from writing REPLY, the receiver from writing
 CONFIRM. Before that nothing is held, and a dead connection can still be
 replaced by a live redial (`engine/src/swarm.js`, `keepHeldConnections`).
 
+And it works against a connection that is up when the other is still
+only a dial. When a server connection arrives while this side's own
+dial to the same peer is still punching, Hyperswarm keeps one by key
+order alone, so for half of all drops it destroys the connection that is
+up in favor of a dial that may never connect. On real networks that is
+the relayed connection, on the side without `--relay`
+(docs/trials/20261128T0101Z). So the engine holds such a connection back
+until the dial settles. If the dial opens, the waiting connection is
+closed as Hyperswarm would have closed it, and both sides agree as
+before. If the dial fails, the waiting connection is kept
+(`engine/src/swarm.js`, `waitForOwnPunch`).
+
 **The wire layout.** `CONFIRM` is fixed-size. `HELLO` and `REPLY` carry a
 variable-length capability set, so each has a 2-byte big-endian length
 prefix, and a reader takes the prefix before the body:

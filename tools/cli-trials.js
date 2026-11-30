@@ -344,13 +344,16 @@ function readRun ({ events, status, killed }, { independentSha256 = null } = {})
  * end. Retransmits, RTOs, and inflight are the ones to read beside a slow
  * or failed trial. `dup` is how many second connections from the peer this
  * side refused to keep the drop's (keepHeldConnections in the engine).
+ * `wait` is how long the drop's connection was held back while this
+ * side's own punch to the peer was still going (waitForOwnPunch).
  * @param {any} p
  */
 function pathInfo (p) {
   if (!p) return ''
   return ` path=${p.relayed ? 'relayed' : p.remoteKind ?? '?'} rtt=${p.rttMs}ms retx=${p.retransmits} rto=${p.rtoCount}` +
     (p.inflight ? ` inflight=${p.inflight}` : '') +
-    (p.duplicatesRefused ? ` dup=${p.duplicatesRefused}` : '')
+    (p.duplicatesRefused ? ` dup=${p.duplicatesRefused}` : '') +
+    (p.punchWaitMs ? ` wait=${(p.punchWaitMs / 1000).toFixed(1)}s` : '')
 }
 
 /**
@@ -450,7 +453,10 @@ function summarise (results, { role, seed }) {
     relayed: results.filter((r) => r.path && r.path.relayed === true).map((r) => r.trial),
     // Trials where this side refused a second connection from the peer to
     // keep the drop's. One that still succeeded is the hold working.
-    duplicatesRefused: results.filter((r) => r.path && r.path.duplicatesRefused > 0).map((r) => r.trial)
+    duplicatesRefused: results.filter((r) => r.path && r.path.duplicatesRefused > 0).map((r) => r.trial),
+    // Trials whose connection waited out this side's own punch instead of
+    // being discarded for it. Before 2026-11-29 Hyperswarm closed it.
+    punchWaited: results.filter((r) => r.path && r.path.punchWaitMs > 0).map((r) => r.trial)
   }
   /** @type {Map<string, number>} */
   const kinds = new Map()
@@ -490,6 +496,9 @@ function summarise (results, { role, seed }) {
   }
   if (summary.duplicatesRefused.length) {
     lines.push(`trial(s) ${summary.duplicatesRefused.map((t) => t + 1).join(', ')}: refused a second connection from the peer to keep the drop's`)
+  }
+  if (summary.punchWaited.length) {
+    lines.push(`trial(s) ${summary.punchWaited.map((t) => t + 1).join(', ')}: the drop's connection waited for this side's own punch to fail, instead of being closed for it`)
   }
   if (summary.unacknowledged.length) {
     lines.push(`trial(s) ${summary.unacknowledged.map((t) => t + 1).join(', ')}: saved and verified here, but the sender never acknowledged RESULT`)

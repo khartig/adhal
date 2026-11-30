@@ -65,7 +65,8 @@ const CONNECTION = {
   packetsReceived: is('number'),
   bytesSent: is('number'),
   bytesReceived: is('number'),
-  duplicatesRefused: is('number')
+  duplicatesRefused: is('number'),
+  punchWaitMs: is('number')
 }
 
 /**
@@ -193,7 +194,9 @@ test('connection is the transport counters and an address kind, never an address
     remoteKind: 'public', rttMs: 48, mtu: 1200, retransmits: 3, rtoCount: 1, fastRecoveries: 2,
     inflight: 4096, packetsSent: 900, packetsReceived: 400, bytesSent: 1048576, bytesReceived: 20000,
     // 0: no second connection from the peer was refused to keep this one.
-    duplicatesRefused: 0
+    duplicatesRefused: 0,
+    // 0: it was not held back for a punch of this side's own.
+    punchWaitMs: 0
   })
   assert.ok(!JSON.stringify(connection).includes('203.0.113.7'), 'the address itself is not reported')
   assert.equal(/** @type {any} */ (connectionField({ rawStream: { ...rawStream, remoteHost: '192.168.4.20' } })).connection.remoteKind, 'private')
