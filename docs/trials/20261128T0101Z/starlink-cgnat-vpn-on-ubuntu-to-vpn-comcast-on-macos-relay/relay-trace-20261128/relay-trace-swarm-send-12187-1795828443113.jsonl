@@ -1,0 +1,13 @@
+{"at":"2026-11-28T01:14:03.117Z","ms":52,"ev":"trace-start","script":"swarm-send","pid":12187,"node":"v24.22.1"}
+{"at":"2026-11-28T01:14:03.218Z","ms":151,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-11-28T01:14:03.243Z","ms":176,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-11-28T01:14:03.251Z","ms":184,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-11-28T01:14:03.264Z","ms":197,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}
+{"at":"2026-11-28T01:14:06.398Z","ms":3331,"ev":"dht-connect","socket":1,"peer":"0e0125e33836","relayThrough":false}
+{"at":"2026-11-28T01:14:12.200Z","ms":9133,"ev":"udx-connect","stream":2,"udxId":3023616519,"remoteUdxId":780883339,"pairing":null,"destroying":false,"destroyed":false}
+{"at":"2026-11-28T01:14:12.201Z","ms":9134,"ev":"secret-start","socket":1,"stream":2,"pairing":null,"initiator":true,"destroying":false}
+{"at":"2026-11-28T01:14:12.202Z","ms":9135,"ev":"secret-open","socket":1,"stream":2,"pairing":null}
+{"at":"2026-11-28T01:14:19.443Z","ms":16376,"ev":"udx-destroy","stream":3,"udxId":3340775244,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T01:14:21.012Z","ms":17945,"ev":"udx-destroy","stream":4,"udxId":2172447995,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T01:14:28.299Z","ms":25232,"ev":"secret-close","socket":1}
+{"at":"2026-11-28T01:14:28.361Z","ms":25295,"ev":"udx-close","stream":2,"pairing":null,"bytesSent":13402386,"bytesReceived":481680,"packetsSent":11450,"packetsReceived":10972}

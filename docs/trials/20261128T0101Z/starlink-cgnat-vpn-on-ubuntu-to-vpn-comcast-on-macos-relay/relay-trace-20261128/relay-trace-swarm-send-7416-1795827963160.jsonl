@@ -1,0 +1,14 @@
+{"at":"2026-11-28T01:06:03.161Z","ms":58,"ev":"trace-start","script":"swarm-send","pid":7416,"node":"v24.22.1"}
+{"at":"2026-11-28T01:06:03.281Z","ms":177,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-11-28T01:06:03.307Z","ms":202,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-11-28T01:06:03.314Z","ms":210,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-11-28T01:06:03.330Z","ms":226,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}
+{"at":"2026-11-28T01:06:06.428Z","ms":3324,"ev":"dht-connect","socket":1,"peer":"38a262c15ef7","relayThrough":false}
+{"at":"2026-11-28T01:06:15.197Z","ms":12093,"ev":"udx-connect","stream":2,"udxId":1682489794,"remoteUdxId":2114484730,"pairing":null,"destroying":false,"destroyed":false}
+{"at":"2026-11-28T01:06:15.202Z","ms":12097,"ev":"secret-start","socket":1,"stream":2,"pairing":null,"initiator":true,"destroying":false}
+{"at":"2026-11-28T01:06:15.204Z","ms":12099,"ev":"secret-open","socket":1,"stream":2,"pairing":null}
+{"at":"2026-11-28T01:06:19.444Z","ms":16340,"ev":"udx-destroy","stream":3,"udxId":4270237017,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T01:06:20.367Z","ms":17263,"ev":"udx-destroy","stream":4,"udxId":3801968394,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T01:06:23.485Z","ms":20381,"ev":"udx-destroy","stream":5,"udxId":2293916598,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T01:06:25.190Z","ms":22085,"ev":"secret-close","socket":1}
+{"at":"2026-11-28T01:06:25.209Z","ms":22105,"ev":"udx-close","stream":2,"pairing":null,"bytesSent":10676226,"bytesReceived":182963,"packetsSent":9121,"packetsReceived":9070}

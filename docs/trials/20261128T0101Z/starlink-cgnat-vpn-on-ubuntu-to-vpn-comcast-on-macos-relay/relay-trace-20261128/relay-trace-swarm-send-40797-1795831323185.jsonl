@@ -1,0 +1,13 @@
+{"at":"2026-11-28T02:02:03.186Z","ms":85,"ev":"trace-start","script":"swarm-send","pid":40797,"node":"v24.22.1"}
+{"at":"2026-11-28T02:02:03.344Z","ms":230,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-11-28T02:02:03.371Z","ms":257,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-11-28T02:02:03.377Z","ms":263,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-11-28T02:02:03.389Z","ms":275,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}
+{"at":"2026-11-28T02:02:06.057Z","ms":2943,"ev":"dht-connect","socket":1,"peer":"a8bd10db2e54","relayThrough":false}
+{"at":"2026-11-28T02:02:13.398Z","ms":10283,"ev":"udx-connect","stream":2,"udxId":4214864369,"remoteUdxId":496991135,"pairing":null,"destroying":false,"destroyed":false}
+{"at":"2026-11-28T02:02:13.399Z","ms":10284,"ev":"secret-start","socket":1,"stream":2,"pairing":null,"initiator":true,"destroying":false}
+{"at":"2026-11-28T02:02:13.400Z","ms":10285,"ev":"secret-open","socket":1,"stream":2,"pairing":null}
+{"at":"2026-11-28T02:02:20.333Z","ms":17219,"ev":"udx-destroy","stream":3,"udxId":2605958000,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T02:02:21.894Z","ms":18779,"ev":"udx-destroy","stream":4,"udxId":2016572002,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T02:02:24.857Z","ms":21742,"ev":"secret-close","socket":1}
+{"at":"2026-11-28T02:02:24.895Z","ms":21781,"ev":"udx-close","stream":2,"pairing":null,"bytesSent":10741898,"bytesReceived":341273,"packetsSent":9179,"packetsReceived":9038}

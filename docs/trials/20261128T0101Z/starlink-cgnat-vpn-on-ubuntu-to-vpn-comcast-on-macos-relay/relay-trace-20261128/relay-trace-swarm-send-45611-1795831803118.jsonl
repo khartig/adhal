@@ -1,0 +1,13 @@
+{"at":"2026-11-28T02:10:03.118Z","ms":62,"ev":"trace-start","script":"swarm-send","pid":45611,"node":"v24.22.1"}
+{"at":"2026-11-28T02:10:03.265Z","ms":200,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-11-28T02:10:03.293Z","ms":229,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-11-28T02:10:03.299Z","ms":235,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-11-28T02:10:03.318Z","ms":253,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}
+{"at":"2026-11-28T02:10:06.392Z","ms":3327,"ev":"dht-connect","socket":1,"peer":"362d25aec739","relayThrough":false}
+{"at":"2026-11-28T02:10:10.387Z","ms":7322,"ev":"udx-connect","stream":2,"udxId":3994968900,"remoteUdxId":1904824910,"pairing":null,"destroying":false,"destroyed":false}
+{"at":"2026-11-28T02:10:10.388Z","ms":7323,"ev":"secret-start","socket":1,"stream":2,"pairing":null,"initiator":true,"destroying":false}
+{"at":"2026-11-28T02:10:10.390Z","ms":7325,"ev":"secret-open","socket":1,"stream":2,"pairing":null}
+{"at":"2026-11-28T02:10:19.357Z","ms":16292,"ev":"udx-destroy","stream":3,"udxId":2821879518,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T02:10:19.984Z","ms":16920,"ev":"udx-destroy","stream":4,"udxId":2793966865,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","listOnTimeout (node:internal/timers:685:17)","process.processTimers (node:internal/timers:618:7)"]}
+{"at":"2026-11-28T02:10:25.071Z","ms":22006,"ev":"secret-close","socket":1}
+{"at":"2026-11-28T02:10:25.112Z","ms":22048,"ev":"udx-close","stream":2,"pairing":null,"bytesSent":14913150,"bytesReceived":1427601,"packetsSent":12747,"packetsReceived":12594}

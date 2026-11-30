@@ -1,0 +1,11 @@
+{"at":"2026-11-28T01:22:03.114Z","ms":34,"ev":"trace-start","script":"swarm-send","pid":16958,"node":"v24.22.1"}
+{"at":"2026-11-28T01:22:03.233Z","ms":151,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-11-28T01:22:03.261Z","ms":179,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-11-28T01:22:03.267Z","ms":185,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-11-28T01:22:03.283Z","ms":202,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}
+{"at":"2026-11-28T01:22:06.450Z","ms":3368,"ev":"dht-connect","socket":1,"peer":"8cb5c36ffc26","relayThrough":false}
+{"at":"2026-11-28T01:22:10.584Z","ms":7503,"ev":"udx-connect","stream":2,"udxId":1289845948,"remoteUdxId":650418784,"pairing":null,"destroying":false,"destroyed":false}
+{"at":"2026-11-28T01:22:10.585Z","ms":7503,"ev":"secret-start","socket":1,"stream":2,"pairing":null,"initiator":true,"destroying":false}
+{"at":"2026-11-28T01:22:10.585Z","ms":7504,"ev":"secret-open","socket":1,"stream":2,"pairing":null}
+{"at":"2026-11-28T01:22:22.064Z","ms":18983,"ev":"secret-close","socket":1}
+{"at":"2026-11-28T01:22:22.089Z","ms":19008,"ev":"udx-close","stream":2,"pairing":null,"bytesSent":10703262,"bytesReceived":195624,"packetsSent":9148,"packetsReceived":9088}

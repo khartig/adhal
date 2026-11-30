@@ -1,0 +1,14 @@
+{"at":"2026-11-28T02:38:53.113Z","ms":36,"ev":"trace-start","script":"swarm-receive","pid":63007,"node":"v24.22.1"}
+{"at":"2026-11-28T02:38:53.188Z","ms":110,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-11-28T02:38:53.210Z","ms":132,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-11-28T02:38:53.221Z","ms":143,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-11-28T02:38:53.233Z","ms":155,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}
+{"at":"2026-11-28T02:39:13.348Z","ms":20270,"ev":"dht-connect","socket":1,"peer":"fecdcf0e6d60","relayThrough":false}
+{"at":"2026-11-28T02:39:14.869Z","ms":21791,"ev":"secret-destroy","socket":1,"stream":null,"pairing":null,"opened":true,"error":{"code":"HOLEPUNCH_ABORTED","message":"HOLEPUNCH_ABORTED: Holepunch aborted"},"stack":["maybeDestroyEncryptedSocket (hyperdht/lib/connect.js:769:21)","Holepuncher.onabort (hyperdht/lib/connect.js:240:5)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","destroyPuncher (hyperdht/lib/connect.js:846:28)","holepunch (hyperdht/lib/connect.js:336:5)","async connectAndHolepunch (hyperdht/lib/connect.js:209:3)"]}
+{"at":"2026-11-28T02:39:14.870Z","ms":21793,"ev":"udx-destroy","stream":2,"udxId":1688417128,"pairing":null,"connected":false,"error":null,"stack":["NoiseSecretStream.<anonymous> (hyperdht/lib/connect.js:120:34)","NoiseSecretStream.emit (node:events:526:24)","ReadableState.afterDestroy (streamx/index.js:575:10)","NoiseSecretStream._destroy (@hyperswarm/secret-stream/index.js:542:5)","ReadableState.updateNonPrimary (streamx/index.js:451:16)","ReadableState.update (streamx/index.js:425:14)","ReadableState.updateReadNT (streamx/index.js:628:10)"]}
+{"at":"2026-11-28T02:39:14.871Z","ms":21793,"ev":"secret-close","socket":1}
+{"at":"2026-11-28T02:39:17.273Z","ms":24196,"ev":"udx-connect","stream":3,"udxId":520942143,"remoteUdxId":3789747085,"pairing":null,"destroying":false,"destroyed":false}
+{"at":"2026-11-28T02:39:17.275Z","ms":24197,"ev":"secret-start","socket":4,"stream":3,"pairing":null,"initiator":false,"destroying":false}
+{"at":"2026-11-28T02:39:17.292Z","ms":24215,"ev":"secret-open","socket":4,"stream":3,"pairing":null}
+{"at":"2026-11-28T02:39:31.266Z","ms":38188,"ev":"secret-close","socket":4}
+{"at":"2026-11-28T02:39:31.345Z","ms":38267,"ev":"udx-close","stream":3,"pairing":null,"bytesSent":414248,"bytesReceived":10690370,"packetsSent":9136,"packetsReceived":9137}
