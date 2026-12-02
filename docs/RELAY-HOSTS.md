@@ -9,7 +9,7 @@ measured, and what is still unknown.
 
 Each fact is marked **verified** (checked in code, a test, or a measured
 run, with where) or **to check** (believed, not yet shown). As of
-2026-11-27.
+2026-12-01.
 
 ## 1. The contract: speak blind-relay over hyperdht
 
@@ -106,13 +106,16 @@ All of this is the host's to decide; Adhal sets none of it
 
 ## 4. Measured: what real relayed drops look like
 
-Three runs of 40 trials of 10 MB, Linux on Starlink and macOS on
+Four runs of 40 trials of 10 MB, Linux on Starlink and macOS on
 Comcast, both on ProtonVPN, so both NATs randomized, on one DigitalOcean
-server: two through Pear's relay and one through sluice 0.1.0, with its
+server: two through Pear's relay and two through sluice, with its
 pairing log on ([`ARCHITECTURE.md`](ARCHITECTURE.md), Measured on real
 networks; the run directories under `docs/trials/20261114T0152Z`,
-`docs/trials/20261125T0147Z`, and `docs/trials/20261127T2027Z`, the last
-with sluice's log, addresses replaced). Another run, on 2026-11-25
+`docs/trials/20261125T0147Z`, `docs/trials/20261127T2027Z`, and
+`docs/trials/20261202T0249Z`, the last two with sluice's log, addresses
+replaced). The last is the first with Adhal's fix for relayed
+connections closed before the handshake (`waitForOwnPunch`, §5), and
+the version of sluice it ran isn't in that day's log. Another run, on 2026-11-25
 (`docs/trials/20261126T0056Z`), is not in the table: the Mac's exit
 server gave a consistent NAT, so 27 of 39 drops connected directly and
 only 12 through the relay, with connects at most 21.9 s. Nor is the
@@ -122,16 +125,16 @@ pairings that carried a file moved 11.0 to 15.0 MB, both legs together
 (median 11.3 MB), the longest lasted 28.0 s, and the most in one drop
 was 4.
 
-| | 2026-11-13, Pear | 2026-11-24, Pear | 2026-11-27, sluice |
-| --- | --- | --- | --- |
-| Completed, per role | 38 of 40 | 35 of 40 | 35 of 40 senders, 36 of 40 receivers |
-| Throughput through the relay, transfer medians | about 0.75 to 0.87 MB/s | about 0.72 to 0.81 MB/s | about 0.74 to 0.78 MB/s |
-| Relay dials in a drop that failed | 22 | 20 and 20 | 1: every failure was mid-file |
-| Most pairings in one drop | not measured | not measured | 18, 17 of them closed early |
-| Connect, drops that lost no relayed attempt | about 6 to 19 s | 5 to 17 s | 4.5 to 16.1 s |
-| Connect, drops that lost some | up to 127 s | 21 to 171 s | 19.6 to 96.0 s |
-| Bytes through the relay in one pairing, both legs | not measured | not measured | 8.8 to 20.6 MB (median 11.2 MB) |
-| Longest pairing | not measured | not measured | 92.5 s |
+| | 2026-11-13, Pear | 2026-11-24, Pear | 2026-11-27, sluice | 2026-12-01, sluice, with the fix |
+| --- | --- | --- | --- | --- |
+| Completed, per role | 38 of 40 | 35 of 40 | 35 of 40 senders, 36 of 40 receivers | 39 of 40 |
+| Throughput through the relay, transfer medians | about 0.75 to 0.87 MB/s | about 0.72 to 0.81 MB/s | about 0.74 to 0.78 MB/s | about 0.81 to 1.07 MB/s |
+| Relay dials in a drop that failed | 22 | 20 and 20 | 1: every failure was mid-file | 1: the failure was mid-file |
+| Most pairings in one drop | not measured | not measured | 18, 17 of them closed early | 1 |
+| Connect, drops that lost no relayed attempt | about 6 to 19 s | 5 to 17 s | 4.5 to 16.1 s | 5.7 to 17.5 s, every drop |
+| Connect, drops that lost some | up to 127 s | 21 to 171 s | 19.6 to 96.0 s | none lost one |
+| Bytes through the relay in one pairing, both legs | not measured | not measured | 8.8 to 20.6 MB (median 11.2 MB) | 10.9 to 21.3 MB (median 11.3 MB) |
+| Longest pairing | not measured | not measured | 92.5 s | 23.0 s |
 
 What this means for a host's limits:
 
@@ -143,7 +146,7 @@ What this means for a host's limits:
   NAT put many users behind one address. Limits per IP must be generous,
   and a pairing whose two legs share an address should count once.
 - **A pairing carries more than the file.** Retransmits pass through the
-  relay, so a 10 MB drop's pairing carried up to 20.6 MB on 2026-11-27. A
+  relay, so a 10 MB drop's pairing carried up to 21.3 MB on 2026-12-01. A
   byte cap per pairing needs about twice the largest file a group wants
   to allow, or it cuts off a drop on a bad path that would have finished.
 - **A 10 GB file at the measured throughput takes about 3.5 hours.** A
@@ -178,7 +181,12 @@ sluice's is.
   order alone, so for half of all drops it destroys the relayed one. The
   20 bytes are the one packet its stream sent as it closed. Nothing a
   host does causes or prevents it. The fix is Adhal's (`waitForOwnPunch`,
-  drafted 2026-11-29, not yet confirmed on real networks).
+  2026-11-29): it holds such a connection back until the punch settles,
+  and keeps it if the punch fails. **Verified** on one run with both NATs
+  randomized (`docs/trials/20261202T0249Z`): the fix acted in 8 drops,
+  each relayed connection waiting 48 ms to 1.86 s for a punch that then
+  aborted and carrying its drop. No relayed connection closed early, and
+  every drop made one pairing.
 - **Transfers lost mid-file in one direction.** On 2026-11-24, three
   transfers macOS → Linux died 18 to 29 s in, with the sender's RTT at 1
   to 12 s, to a transport timeout or reset. On 2026-11-27, through sluice,
@@ -189,8 +197,13 @@ sluice's is.
   never reached the relay, and in all five nothing more from the Mac
   arrived after 16 to 25 s. With 2026-11-25's direct connections, where
   the same RTTs appeared, that puts it on the Mac's side, between the Mac
-  and the internet. A host can't fix it, but its byte counts are how a
-  host can show that a lost transfer wasn't its doing.
+  and the internet. On 2026-12-01 one more did, macOS → Linux, and
+  sluice's counts showed loss both ways: about 21% of what the Mac put on
+  the wire never reached the relay, and of the 0.68 MB of
+  acknowledgments Linux sent, 0.16 MB did, with nothing from Linux after
+  15.2 s. So Linux's side, through Starlink and its VPN exit, can lose
+  data too. A host can't fix it, but its byte counts are how a host can
+  show that a lost transfer wasn't its doing.
 
 ## 6. Testing a host against Adhal
 
