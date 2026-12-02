@@ -153,7 +153,7 @@ has all 21).
 | Q-05 independent cryptographic review | After W17 | Reviewing a moving spec wastes the review. |
 | Q-07 Windows as a required CI leg | Stage 3 | Documented as unsupported for security purposes until then (W16). |
 | Q-09 length padding, re-announce back-off | Padding: only if file-size confidentiality becomes a stated goal. Back-off: after W14 | Padding is a protocol change, a negotiated capability and a new message type, since v2 has nowhere to carry it. Back-off changes nothing on the wire, but it matters only for a join timeout the user lengthens, and the 4 s refresh was set by measurement. |
-| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists, experimentally, since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. It stays experimental until the problems the relay trials of 2026-11-13 and 2026-11-24 left open are resolved: relayed attempts that close before the handshake, which sluice's log of 2026-11-27 shows the side without `--relay` closing, and transfers lost mid-file in one direction, which the same log puts between the Mac and the relay. Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
+| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists, experimentally, since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. The relay trials of 2026-11-13 and 2026-11-24 left two problems open. Relayed attempts that close before the handshake were Hyperswarm's tie-break, found by the trace of 2026-11-28 and fixed (`waitForOwnPunch`, confirmed on the run of 2026-12-01). Transfers lost mid-file are loss on the machines' own network paths, the Mac's and on 2026-12-01 Linux's too, per sluice's byte counts; no relay or Adhal change addresses that. Decided on 2026-12-02: neither holds `--relay` back any longer, and it leaves experimental with sluice's first release (§8, the order from here, step 2). Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
 
 ---
 
@@ -276,24 +276,58 @@ triggered the `Duplicate connection` fix (`duplicatesRefused` 0
 throughout), and showed the Mac's multi-second RTTs on direct paths
 again, so they belong to the Mac's side, not the relay.
 
+The fix's first run (2026-12-01, `docs/trials/20261202T0249Z`), both
+exits randomized, through sluice, with the trace on both machines,
+confirmed it. 39 of 40 in both roles, against 35 and 36 of 40 on
+2026-11-27. Every drop went through the relay with one pairing, and no
+relayed connection closed early. The fix acted in 8 drops, each one
+where Hyperswarm's tie-break would have discarded the relayed connection
+for Linux's own punch, still going. Each connection waited 48 ms to
+1.86 s, the punch aborted, and the relayed connection carried the drop.
+`punchWaitMs` matches the trace to within 2 ms. Connects were 5.7 to
+17.5 s, against up to 96 s. On its own, 0 trials with early closes
+against 4 is within chance (p ≈ 0.12); the trace is what ties the change
+to the fix. The one failure was lost mid-file with loss both ways,
+Linux's acknowledgments included, so Linux's path can lose data too.
+
+**Still watched: the `Duplicate connection` fix (`57eee5f`).** The
+failure it fixes happened once, on 2026-11-25 (run B trial 16), and
+hasn't happened again in the three runs since. None shows the fix
+acting: the two that report `duplicatesRefused` (from 2026-11-27
+evening) have it at 0 throughout. It needs a pair where some punches
+succeed, so that a relay retry can race a direct pairing. The runs with
+both exits randomized can't produce that, and the one with a consistent
+exit, on 2026-11-27 evening, didn't. It stays
+in place, with a testnet test that makes the second connection on
+purpose, and it most likely handles the failure, but no real network
+has shown it. It no longer holds up the work below. Every trial run
+from here reports it, as `dup=` in trial lines and `duplicatesRefused`
+in the JSON. A trial with `dup=` that still succeeded confirms it; a
+`Duplicate connection` failure without `dup=` means it missed a case.
+`waitForOwnPunch` is watched the same way, through `wait=`, since one
+run confirmed it. Confirming it was the first step of the order below
+until 2026-12-01.
+
 The order from here:
 
-1. **Confirm the fix for relayed connections that Hyperswarm's
-   tie-break closed (`waitForOwnPunch`) on real networks.** The cause is
-   found (2026-11-28's trace, above); the fix passes on stand-ins behind
-   the real Hyperswarm, not yet on a real pair. It needs a run with both
-   exits randomized, the pair where it matters, with the relay trace on.
-   It's confirmed when relayed trials show `wait=`, and the trace shows no
-   relayed connection closed by Hyperswarm's `_handleServerConnection`
-   while this side's dial was still punching. A run on a pair where some punches succeed is also still
-   needed to confirm the `Duplicate connection` fix (`dup=`), which no run
-   has yet triggered. Until both are confirmed, `--relay` stays
-   experimental.
-2. **Implement sluice's caps, then test and verify them.** Sluice stays
-   experimental until they are.
-3. **Publish sluice on npm as `sluice-relay`.** Caps tested and verified
-   is what makes sluice publishable and no longer experimental.
-4. **Then LAN discovery begins.**
+1. **Implement sluice's caps, then test and verify them.** Sluice stays
+   experimental until they are. The runs above size them: 8.8 to
+   21.3 MB through the relay for one 10 MB drop, a longest pairing of
+   92.5 s, up to 18 pairings in one drop before the fix and 1 after it,
+   and both ends of a drop sometimes behind one address.
+2. **Publish sluice's first release on npm, as `sluice-relay`, and
+   take `--relay` out of experimental with it.** Caps tested and
+   verified is what makes sluice publishable and no longer experimental.
+   Adhal's `--relay` leaves experimental in the same step (decided
+   2026-12-02): its six merge gates are met (THREAT-MODEL §8), the early
+   closes are fixed, and the mid-file losses are the network paths'.
+   `--relay` still takes any blind-relay key, not only sluice's. Leaving
+   experimental means rewording the places that say it is: README.md,
+   QUICKSTART.md, cli/README.md, engine/README.md, THREAT-MODEL.md §8,
+   RELEASE-READINESS.md, POSITIONING.md, ARCHITECTURE.md, and §6 and §8
+   here. The Adhal release that ships the change says so in its notes
+   (`docs/releases/`, and the GitHub release).
+3. **Then LAN discovery begins.**
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
 key (§3).
