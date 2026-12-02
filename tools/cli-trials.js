@@ -345,7 +345,8 @@ function readRun ({ events, status, killed }, { independentSha256 = null } = {})
  * or failed trial. `dup` is how many second connections from the peer this
  * side refused to keep the drop's (keepHeldConnections in the engine).
  * `wait` is how long the drop's connection was held back while this
- * side's own punch to the peer was still going (waitForOwnPunch).
+ * side's own punch to the peer was still going (waitForOwnPunch): in
+ * milliseconds below a second, since most waits are, and in seconds above.
  * @param {any} p
  */
 function pathInfo (p) {
@@ -353,7 +354,7 @@ function pathInfo (p) {
   return ` path=${p.relayed ? 'relayed' : p.remoteKind ?? '?'} rtt=${p.rttMs}ms retx=${p.retransmits} rto=${p.rtoCount}` +
     (p.inflight ? ` inflight=${p.inflight}` : '') +
     (p.duplicatesRefused ? ` dup=${p.duplicatesRefused}` : '') +
-    (p.punchWaitMs ? ` wait=${(p.punchWaitMs / 1000).toFixed(1)}s` : '')
+    (p.punchWaitMs ? ` wait=${p.punchWaitMs < 1000 ? `${p.punchWaitMs}ms` : `${(p.punchWaitMs / 1000).toFixed(1)}s`}` : '')
 }
 
 /**

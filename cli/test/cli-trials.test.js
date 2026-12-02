@@ -224,6 +224,11 @@ test('a trial whose connection waited out this side\'s own punch says so in its 
   const connection = { relayed: true, remoteKind: 'public', rttMs: 90, mtu: 1200, retransmits: 0, rtoCount: 0, fastRecoveries: 0, inflight: 0, packetsSent: 9, packetsReceived: 8, bytesSent: 10, bytesReceived: 7, duplicatesRefused: 0, punchWaitMs: 0 }
   assert.equal(pathInfo(connection), ' path=relayed rtt=90ms retx=0 rto=0', 'no wait, nothing said')
   assert.equal(pathInfo({ ...connection, punchWaitMs: 4250 }), ' path=relayed rtt=90ms retx=0 rto=0 wait=4.3s')
+  // Below a second in milliseconds: run A trial 3 of 2026-12-01 waited
+  // 48 ms, and a tenth of a second rounded it to wait=0.0s.
+  assert.equal(pathInfo({ ...connection, punchWaitMs: 48 }), ' path=relayed rtt=90ms retx=0 rto=0 wait=48ms')
+  assert.equal(pathInfo({ ...connection, punchWaitMs: 999 }), ' path=relayed rtt=90ms retx=0 rto=0 wait=999ms')
+  assert.equal(pathInfo({ ...connection, punchWaitMs: 1000 }), ' path=relayed rtt=90ms retx=0 rto=0 wait=1.0s')
   const { lines, summary } = summarise([
     { trial: 0, outcome: 'ok', contract: [], path: connection },
     { trial: 1, outcome: 'ok', contract: [], path: { ...connection, punchWaitMs: 4250 } }
