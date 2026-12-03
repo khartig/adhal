@@ -140,7 +140,13 @@ What this means for a host's limits:
 
 - **A drop can make 20 or more pairing requests** in its first 4
   minutes, all legitimate. A rate limit on pairing requests must allow
-  that burst, per drop.
+  that burst, per drop. Since `waitForOwnPunch`, the one run measured
+  made one per drop, but the bound to size for is Adhal's own: 32 relay
+  dials per drop from each side that names the relay
+  (`MAX_RELAY_ATTEMPTS`, §2). A host can't tell which drop a request
+  belongs to, because tokens and client keys are fresh (§2), so the
+  burst has to be allowed per IP address, and an address shared by many
+  users (the next point) needs a multiple of it.
 - **Both ends of one drop can share an IP address.** On 2026-11-04 both
   machines were behind one ProtonVPN exit server. VPN exits and carrier
   NAT put many users behind one address. Limits per IP must be generous,
