@@ -9,7 +9,7 @@ measured, and what is still unknown.
 
 Each fact is marked **verified** (checked in code, a test, or a measured
 run, with where) or **to check** (believed, not yet shown). As of
-2026-12-01.
+2026-12-02.
 
 ## 1. The contract: speak blind-relay over hyperdht
 
@@ -95,14 +95,28 @@ All of this is the host's to decide; Adhal sets none of it
   is a working example, and the cut-off test runs real CLIs against it.
 - **Refusing connections:** hyperdht's server `firewall(remotePublicKey,
   remotePayload, clientAddress)` hook, for limits per IP address or an
-  allowlist. **Verified** to exist (hyperdht 6.36.0 `lib/server.js`);
-  not yet exercised against Adhal.
+  allowlist. **Verified** on a testnet with hyperdht clients
+  (2026-12-02, sluice's `test/limits.test.js`): the hook runs once per
+  dial, before any session exists, and a refused dial fails after about
+  4 s with `PEER_CONNECTION_FAILED`. Adhal counts that as one of its
+  relay dials. Not yet exercised with Adhal's CLIs.
 - **Throughput shaping** cannot be done on the native path. It needs
   the operating system's traffic control, or forwarding in JavaScript
   (slow; `tamper` in the test helper does it).
-- **Telling a client why it was refused:** **to check** whether a
-  blind-relay pairing or hyperdht refusal can carry a reason a client
-  sees. Today an Adhal user sees only a connection that failed or closed.
+- **Telling a client why it was refused or cut: not possible.**
+  **Verified** 2026-12-02 against hyperdht 6.36.0 and blind-relay 1.6.1.
+  The `firewall` hook returns only true or false, and a refused client
+  gets no reply, just a failed dial. blind-relay's pair message carries
+  no reason. A cut sends the client nothing either: destroying a
+  relay-side leg, ending it, or closing the client's session leaves the
+  client's stream as it was. The client finds out when its own timeouts
+  fire: about 13 s with data in flight (`ETIMEDOUT` from UDX), longer
+  when idle. Adhal's test relay cuts the same way, so this is what gate
+  5's cut-off test covers. With Adhal's CLIs against sluice's byte cap,
+  both CLIs gave the relay note and the drop resumed (sluice's
+  `test/adhal.test.js`). An Adhal user sees a connection that failed or
+  closed, and the note that a relay may have ended it. A host has to
+  tell its users what its limits are some other way.
 
 ## 4. Measured: what real relayed drops look like
 
@@ -138,15 +152,19 @@ was 4.
 
 What this means for a host's limits:
 
-- **A drop can make 20 or more pairing requests** in its first 4
-  minutes, all legitimate. A rate limit on pairing requests must allow
-  that burst, per drop. Since `waitForOwnPunch`, the one run measured
-  made one per drop, but the bound to size for is Adhal's own: 32 relay
-  dials per drop from each side that names the relay
-  (`MAX_RELAY_ATTEMPTS`, §2). A host can't tell which drop a request
-  belongs to, because tokens and client keys are fresh (§2), so the
-  burst has to be allowed per IP address, and an address shared by many
-  users (the next point) needs a multiple of it.
+- **Size a burst limit for Adhal's bound, not the typical drop.** A drop
+  makes at most 32 relay dials from each side that names the relay
+  (`MAX_RELAY_ATTEMPTS`, §2), and each dial is one session and one
+  pairing request from each end's address. So one end's address sees up
+  to 32 per drop, or 64 when both sides name the relay. The typical
+  figure has changed. Before `waitForOwnPunch`, a drop could make 20 or
+  more in its first 4 minutes, all legitimate (2026-11-13, 2026-11-24,
+  and 18 pairings in one drop on 2026-11-27). Since, the one run measured
+  made one per drop (2026-12-01). The bound is what holds on every path.
+  A host can't tell which drop a request belongs to, because tokens and
+  client keys are fresh (§2), so the burst has to be allowed per IP
+  address, and an address shared by many users (the next point) needs a
+  multiple of it.
 - **Both ends of one drop can share an IP address.** On 2026-11-04 both
   machines were behind one ProtonVPN exit server. VPN exits and carrier
   NAT put many users behind one address. Limits per IP must be generous,
