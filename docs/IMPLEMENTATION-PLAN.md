@@ -310,14 +310,42 @@ until 2026-12-01.
 
 The order from here:
 
-1. **Implement sluice's caps, then test and verify them.** Sluice stays
-   experimental until they are. The runs above size them: 8.8 to
-   21.3 MB through the relay for one 10 MB drop, a longest pairing of
-   92.5 s, up to 18 pairings in one drop before the fix and 1 after it,
-   and both ends of a drop sometimes behind one address.
+1. **Deploy sluice with its caps, and verify them in a trial run.**
+   The caps are implemented and tested in sluice itself (2026-12-02:
+   bytes and time per pairing; sessions, a rate, and pairings per IP
+   address; an allowlist; sizing in sluice's `docs/LIMITS.md`, from the
+   runs above and RELAY-HOSTS §2 and §4). What's left is a real-network
+   run with them set. Sluice stays experimental until it passes.
+   - **The pair:** both machines on randomized VPN exits, as on
+     2026-11-27 and 2026-12-01, so every drop goes through the relay
+     and the caps are in its path. Both machines' `nat at start` lines
+     are checked first; a consistent exit makes most drops direct.
+   - **The caps:** the ones sluice's LIMITS.md gives for 10 MB files,
+     so the run tests their margins rather than caps no 10 MB drop
+     comes near: `--max-pairing-bytes 25MB` (the largest pairing
+     measured is 21.3 MB), `--max-pairing-time 10m` (the longest is
+     92.5 s), `--max-sessions-per-ip 32`, `--max-pairings-per-ip 16`,
+     and `--ip-rate 128/10m`.
+   - **The record:** sluice restarted for the run, with its pairing
+     log on, so the log opens with a `relay-start` record of the
+     version and the limits set. The exact command line goes in the
+     run's ENVIRONMENT.md. `relay-start` also has the relay's public
+     key, which comes out with the addresses before the log is
+     committed.
+   - **It passes if:** the pairing log has no pairing with `cut` set
+     and no `refusals` record; the results are about those of
+     2026-12-01 (39 of 40 in both roles); and any failure is lost
+     mid-file, with sluice's byte counts placing the loss on the
+     network path. 40 trials can't tell 39 of 40 from 37, so the clean
+     log is the evidence that matters.
+   - **Optionally,** a few drops with a byte cap below the file
+     (`--max-pairing-bytes 5MB`) show a cut on real networks: the
+     CLI's relay note and a resume with a new code. Sluice's
+     `test/adhal.test.js` already checks this with Adhal's CLIs on one
+     machine (opt-in, with `ADHAL_DIR`), so this is extra, not a condition.
 2. **Publish sluice's first release on npm, as `sluice-relay`, and
-   take `--relay` out of experimental with it.** Caps tested and
-   verified is what makes sluice publishable and no longer experimental.
+   take `--relay` out of experimental with it.** A passing step 1 is
+   what makes sluice publishable and no longer experimental.
    Adhal's `--relay` leaves experimental in the same step (decided
    2026-12-02): its six merge gates are met (THREAT-MODEL §8), the early
    closes are fixed, and the mid-file losses are the network paths'.
