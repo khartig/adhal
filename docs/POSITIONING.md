@@ -34,8 +34,8 @@ It is the one structural difference, and the easiest to lose: a relay that
 is hosted and on by default would make Adhal an Iroh-shaped product with a
 smaller relay fleet. That is why the relay's constraints and merge gates
 were fixed before any relay code existed
-([`THREAT-MODEL.md`](THREAT-MODEL.md) §8). The relay that now exists,
-experimentally, is Holepunch's own blind-relay: the user names one with
+([`THREAT-MODEL.md`](THREAT-MODEL.md) §8). The relay that now exists
+is Holepunch's own blind-relay: the user names one with
 `--relay=<key>`, it is used only after a hole punch fails, and the project
 runs nothing.
 
@@ -107,7 +107,7 @@ case for using it.
 |---|---|---|---|---|
 | Stack | Python (Twisted); SPAKE2 PAKE, NaCl SecretBox | Hyperswarm + Hyperbee, Noise | Iroh (QUIC/TLS 1.3, BLAKE3 blobs) | Hyperswarm, Noise underneath; its own sealed channel keyed by a PAKE (v2) |
 | Codes | A number nameplate + two words (`7-guitarist-revenge`); SPAKE2; a wrong guess ends the exchange | `MD-` pair codes, single-use `DROP-` codes, HMAC challenge-response | Tickets, links, QR, pairing and verification codes | Five words (public nameplate + secret) and QR; CPace PAKE; an attempt cap; a late peer is told the drop is taken |
-| Discovery | A mailbox (rendezvous) server, the project's by default; a direct path is tried, with a transit relay as the fallback | mDNS + DHT + TCP relay | mDNS, relays (self-hostable) | DHT only. An optional relay, named by the user and used only after a failed punch, is experimental; LAN discovery is planned (Stage 3) |
+| Discovery | A mailbox (rendezvous) server, the project's by default; a direct path is tried, with a transit relay as the fallback | mDNS + DHT + TCP relay | mDNS, relays (self-hostable) | DHT only, with an optional relay, named by the user and used only after a failed punch; LAN discovery is planned (Stage 3) |
 | Resume | Not known to | Yes | Yes (BLAKE3) | Yes: the prefix is proven by the sender before it is resumed (W11) |
 | Approval gate | Yes: the receiver confirms before a file is written | Yes | Yes, plus trusted auto-accept | Yes: in the engine (W11), and a prompt in the CLI (W15c) |
 | Platforms | CLI wherever Python runs; Go and Rust implementations, and apps built on them | Windows / macOS / Linux / Android | Windows / macOS / Linux / Android / CLI / web | CLI on macOS and Linux; Windows not supported for security purposes yet |
@@ -394,12 +394,14 @@ much the relay matters.
   another randomizing NAT it never does: 0 of 80, both ends on one
   ProtonVPN exit server (2026-11-04). hyperdht 6.34.0 refuses that punch
   (`HOLEPUNCH_DOUBLE_RANDOMIZED_NATS`), so this pair needs a relay. With
-  Adhal's experimental `--relay=<key>` at one end, it connected through
-  the relay in 39 of 40 trials and completed 38, but took up to 127 s to
-  connect (2026-11-13). A rerun connected 38 and completed 35, with
-  connects up to 171 s and three transfers lost mid-file in one
-  direction (2026-11-24). Until the relay leaves experimental, any tool
-  with a relay of its own should beat Adhal on this pair;
+  Adhal's `--relay=<key>` at one end, it connected through the relay in
+  39 of 40 trials and completed 38, but took up to 127 s to connect
+  (2026-11-13). A rerun connected 38 and completed 35, with connects up
+  to 171 s and three transfers lost mid-file in one direction
+  (2026-11-24). With the fix for relayed connections closed before the
+  handshake, two runs through sluice completed 39 of 40 each, with
+  connects up to 22 s (2026-12-01 and 2026-12-04). A tool whose relay is
+  on by default needs no relay from the user, which Adhal does;
 - same NAT (hairpinning) and VLAN-isolated networks. Two peers on one
   machine or one LAN connect by hyperdht's LAN shortcut, without
   touching the router, so hairpinning is tested only by two devices
@@ -434,8 +436,8 @@ a black box (AGPL).
 **Results.** None yet. Adhal's own runs on the pairs above are in
 [`ARCHITECTURE.md`](ARCHITECTURE.md), but they are not a comparison until
 the other tools have been run on the same pairs, in the same window.
-Adhal's runs so far are direct-only, but for two through an
-experimental relay (2026-11-13 and 2026-11-24). Its CLIs report `relayed` on each
+Adhal's runs so far are direct, but for those with a relay, from
+2026-11-13 on. Its CLIs report `relayed` on each
 drop ([`CLI-CONTRACT.md`](CLI-CONTRACT.md) §3.5), while magic-wormhole falls back to its transit
 relay and croc may send everything through its relay (§2), so each
 tool's record has to say which path every transfer took. Otherwise a relayed success and a direct one count the same.

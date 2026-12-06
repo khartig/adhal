@@ -77,8 +77,8 @@ gates):
   fresh random token per connection (THREAT-MODEL §8, gate 3, tested
   since 2026-11-15).
 - Investigate Holepunch's own blind-relay first: the best relay to
-  operate is none. Done: `--relay=<key>` uses it, experimentally
-  (2026-11-12).
+  operate is none. Done: `--relay=<key>` uses it (2026-11-12), out of
+  experimental since 2026-12-05.
 - **Relay-agnostic.** Adhal takes a relay's key and nothing else, and
   works with any server that speaks blind-relay over hyperdht: Pear's
   own `pear blind-relay start`, or another host. Nothing in Adhal may
@@ -92,7 +92,8 @@ gates):
   [sluice](https://github.com/khartig/sluice) is the separate project
   for that: a relay host built on blind-relay, which groups deploy and
   run themselves, wire-compatible with Pear's relay so Adhal cannot tell
-  them apart. It is developed alongside Adhal but is not part of it, and
+  them apart, on npm as `sluice-relay` since 2026-12-05. It is developed
+  alongside Adhal but is not part of it, and
   Adhal never requires it. What any relay host needs to know about
   Adhal, with what is measured and what is open, is in
   [`RELAY-HOSTS.md`](RELAY-HOSTS.md).
@@ -153,7 +154,7 @@ has all 21).
 | Q-05 independent cryptographic review | After W17 | Reviewing a moving spec wastes the review. |
 | Q-07 Windows as a required CI leg | Stage 3 | Documented as unsupported for security purposes until then (W16). |
 | Q-09 length padding, re-announce back-off | Padding: only if file-size confidentiality becomes a stated goal. Back-off: after W14 | Padding is a protocol change, a negotiated capability and a new message type, since v2 has nowhere to carry it. Back-off changes nothing on the wire, but it matters only for a join timeout the user lengthens, and the 4 s refresh was set by measurement. |
-| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists, experimentally, since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. The relay trials of 2026-11-13 and 2026-11-24 left two problems open. Relayed attempts that close before the handshake were Hyperswarm's tie-break, found by the trace of 2026-11-28 and fixed (`waitForOwnPunch`, confirmed on the run of 2026-12-01). Transfers lost mid-file are loss on the machines' own network paths, the Mac's and on 2026-12-01 Linux's too, per sluice's byte counts; no relay or Adhal change addresses that. Decided on 2026-12-02: neither holds `--relay` back any longer, and it leaves experimental with sluice's first release (§8, the order from here, step 2). Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
+| Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. The relay trials of 2026-11-13 and 2026-11-24 left two problems open. Relayed attempts that close before the handshake were Hyperswarm's tie-break, found by the trace of 2026-11-28 and fixed (`waitForOwnPunch`, confirmed on the run of 2026-12-01). Transfers lost mid-file are loss on the machines' own network paths, the Mac's and on 2026-12-01 Linux's too, per sluice's byte counts; no relay or Adhal change addresses that. Decided on 2026-12-02: neither holds `--relay` back any longer, and it leaves experimental with sluice's first release (§8, the order from here, step 2). Done on 2026-12-05: `sluice-relay` 0.1.0 published, and `--relay` out of experimental. Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
 
 ---
 
@@ -178,8 +179,9 @@ From the macOS + Linux CLI: optional relay (under §3) → LAN discovery
 
 The relay moved to the front on 2026-11-08. Without one, a drop between
 two randomized NATs cannot connect at all (0 of 80, 2026-11-04). It is
-in progress: `--relay=<key>` is experimental from 2026-11-12, until
-THREAT-MODEL §8's merge gates hold. Measured on 2026-11-13: with it at one
+done: `--relay=<key>` was experimental from 2026-11-12 until
+2026-12-05, when THREAT-MODEL §8's merge gates held and the problems
+below were resolved (§8, the order from here). Measured on 2026-11-13: with it at one
 end, the VPN-at-both-ends pair completed 38 of 40, all through the relay.
 Open from that run: relayed attempts that close before the handshake,
 seen only by the side that named the relay, which made some connects
@@ -341,23 +343,27 @@ The order from here:
    Two things differed from what was planned. The byte cap was 30 MB,
    not 25 MB; the largest pairing would have used 79% of 25 MB. And
    sluice was started before the run's UTC day, so that day's log has no
-   `relay-start` record and sluice's version isn't recorded; the
-   operator's command line is in the run's ENVIRONMENT.md instead. The
+   `relay-start` record; the operator's command line is in the run's
+   ENVIRONMENT.md instead, and the operator has since confirmed it was
+   the code published as `sluice-relay` 0.1.0. The
    optional cut on real networks wasn't run; sluice's
    `test/adhal.test.js` covers it on one machine.
-2. **Publish sluice's first release on npm, as `sluice-relay`, and
-   take `--relay` out of experimental with it.** This is next: step 1
-   passing is what makes sluice publishable and no longer experimental.
-   Adhal's `--relay` leaves experimental in the same step (decided
-   2026-12-02): its six merge gates are met (THREAT-MODEL §8), the early
-   closes are fixed, and the mid-file losses are the network paths'.
-   `--relay` still takes any blind-relay key, not only sluice's. Leaving
-   experimental means rewording the places that say it is: README.md,
-   QUICKSTART.md, cli/README.md, engine/README.md, THREAT-MODEL.md §8,
-   RELEASE-READINESS.md, POSITIONING.md, ARCHITECTURE.md, and §6 and §8
-   here. The Adhal release that ships the change says so in its notes
-   (`docs/releases/`, and the GitHub release).
-3. **Then LAN discovery begins.**
+2. **Done (2026-12-05): sluice's first release is on npm, as
+   [`sluice-relay`](https://www.npmjs.com/package/sluice-relay) 0.1.0,
+   and `--relay` is out of experimental.** The 2026-12-04 run used the
+   code published, per its operator. `--relay` left experimental with it
+   (decided 2026-12-02): its six merge gates are met (THREAT-MODEL §8),
+   the early closes are fixed, and the mid-file losses are the network
+   paths'. `--relay` still takes any blind-relay key, not only sluice's.
+   README.md, QUICKSTART.md, cli/README.md, engine/README.md,
+   THREAT-MODEL.md §8 (with a "Leaving experimental" paragraph),
+   RELEASE-READINESS.md, SECURITY-REVIEW.md, POSITIONING.md,
+   ARCHITECTURE.md, RELAY-HOSTS.md, and §3, §6, and §8 here were
+   reworded on 2026-12-05. **Still to do:** the Adhal release that ships
+   it. No release so far has `waitForOwnPunch` (0.1.2 predates it), so
+   the first after 0.1.2 is the one the docs now describe, and its notes
+   say so (`docs/releases/`, and the GitHub release).
+3. **Then LAN discovery begins**, once that Adhal release is out.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
 key (§3).

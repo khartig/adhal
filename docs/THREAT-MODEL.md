@@ -390,7 +390,8 @@ something a reasonable person might assume.
 
 ## 8. The relay boundary
 
-The relay is **experimental** (2026-11-12). `--relay=<key>` pairs through
+The relay has been in Adhal since 2026-11-12, and left experimental on
+2026-12-05 ("Leaving experimental", below). `--relay=<key>` pairs through
 a blind-relay the user names, only after a hole punch to the peer fails
 (`relayOnlyAfterFailedPunch` in `engine/src/swarm.js`). These are the
 constraints any relay must satisfy. They were recorded before one was
@@ -426,14 +427,15 @@ advantage this design has over its competitors.
   credential, which lets the operator link a user's connections, so that
   trade is the operator's to make. [sluice](https://github.com/khartig/sluice) is a separate project, a
   relay host built on blind-relay for groups that want caps and run
-  their own relay. Adhal stays relay-agnostic: it takes a relay's key,
+  their own relay, on npm as [`sluice-relay`](https://www.npmjs.com/package/sluice-relay) since 2026-12-05. Adhal stays relay-agnostic: it takes a relay's key,
   and works with any server that speaks blind-relay over hyperdht,
   Pear's own included. This constraint read "per-token bandwidth and
   duration caps" until 2026-11-18, when the caps moved to the relay host.
 
 **Merge gates (Q-10).** The constraints above are only worth something if
-they are enforced. The relay stays experimental, and outside what a
-release claims, until each of these holds and a test shows it. Each
+they are enforced. The relay stayed experimental, and outside what a
+release claimed, until each of these held and a test showed it. All six
+hold. Each
 gate's status is as of 2026-11-12, except gates 1 to 3, which are as
 of 2026-11-15, and gates 4 and 5, reworded on 2026-11-18 and met on
 2026-11-19:
@@ -561,6 +563,20 @@ it self-hostable.
 
 This is also the basis for the "we are not a host of user content"
 argument: a relay is a pipe, not storage.
+
+**Leaving experimental (2026-12-05).** Beyond the gates, the relay trials
+of 2026-11-13 and 2026-11-24 left two problems open. Relayed attempts
+that closed before the handshake were Hyperswarm's tie-break for
+duplicate connections, found by a relay trace
+(`docs/trials/20261128T0101Z`) and fixed in Adhal (`waitForOwnPunch` in
+`engine/src/swarm.js`, `cli/test/punch-wait.test.js`), confirmed on two
+runs with both NATs randomized (`docs/trials/20261202T0249Z` and
+`docs/trials/20261205T0154Z`, 39 of 40 each). Transfers lost mid-file are
+loss on the machines' own network paths, per a relay host's byte counts;
+resume recovers them (gate 4). Decided on 2026-12-02, and done with the
+first release of sluice, the relay host those runs used. The relay is
+part of what a release claims from the first Adhal release after 0.1.2,
+the first with the fix. Adhal still depends on no particular relay.
 
 ---
 

@@ -75,14 +75,17 @@ What to know before using it:
   required CI leg. Some of the filesystem defenses fall back to weaker,
   racy checks there (Q-07).
 
-Not built yet: LAN discovery. The optional relay is **experimental**:
-`--relay=<key>` connects through a relay you name when a direct
-connection fails. All six of its merge gates are met
-([`THREAT-MODEL.md`](docs/THREAT-MODEL.md) §8), but two problems seen on
-real networks are still open, so do not rely on it yet.
+Not built yet: LAN discovery. The optional relay, `--relay=<key>`,
+connects through a relay you name when a direct connection fails. It
+left experimental on 2026-12-05: all six of its merge gates are met
+([`THREAT-MODEL.md`](docs/THREAT-MODEL.md) §8), and with both NATs
+randomized, two runs through it completed 39 of 40 drops each, their one
+failure apiece lost on the network path. The fix for relayed connections
+closed before the handshake is in the first Adhal release after 0.1.2.
 Any blind-relay works, Pear's `pear blind-relay start` included. A relay
 host with its own limits, for a group to run itself, is a separate
-project: [sluice](https://github.com/khartig/sluice). What any relay host
+project: [sluice](https://github.com/khartig/sluice), on npm as
+[`sluice-relay`](https://www.npmjs.com/package/sluice-relay). What any relay host
 needs from Adhal is in [`docs/RELAY-HOSTS.md`](docs/RELAY-HOSTS.md).
 See the [roadmap](docs/IMPLEMENTATION-PLAN.md). For scripts, `ad-hal-receive
 --stdout` writes the file to stdout, and `--json` reports a drop as one

@@ -2,7 +2,7 @@
 
 For anyone building or running a relay host for Adhal, and in particular
 for [sluice](https://github.com/khartig/sluice), the relay host developed
-alongside Adhal as a separate project. Adhal itself never depends on a
+alongside Adhal as a separate project, on npm as [`sluice-relay`](https://www.npmjs.com/package/sluice-relay). Adhal itself never depends on a
 particular relay ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) §3).
 This document is what a host has to do to work with it, what has been
 measured, and what is still unknown.
@@ -37,8 +37,8 @@ wire-compatible with Adhal if it is wire-compatible with Pear's
 
 Nothing in Adhal changes for a different host. **Verified** on real
 networks with Pear's relay (2026-11-13 and 2026-11-24 trials, below),
-with sluice 0.1.0 (2026-11-27, below), with sluice with its caps set
-(2026-12-04, below), and on a testnet with the Node host above.
+with sluice before its first release (2026-11-27, below), with the code
+published as `sluice-relay` 0.1.0, its caps set (2026-12-04, below), and on a testnet with the Node host above.
 
 ## 2. How Adhal uses a relay
 
@@ -136,8 +136,8 @@ networks; the run directories under `docs/trials/20261114T0152Z`,
 `docs/trials/20261202T0249Z`, and `docs/trials/20261205T0154Z`, the last
 three with sluice's log, addresses replaced). The last two have Adhal's
 fix for relayed connections closed before the handshake
-(`waitForOwnPunch`, §5); the version of sluice they ran isn't in their
-days' logs. The last ran sluice with its caps set: `--max-pairing-bytes
+(`waitForOwnPunch`, §5). The last ran the code published as
+`sluice-relay` 0.1.0, per its operator, with its caps set: `--max-pairing-bytes
 30MB --max-pairing-time 10m --max-sessions-per-ip 32
 --max-pairings-per-ip 16 --ip-rate 128/10m`. Another run, on 2026-11-25
 (`docs/trials/20261126T0056Z`), is not in the table: the Mac's exit
