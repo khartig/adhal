@@ -9,7 +9,7 @@ measured, and what is still unknown.
 
 Each fact is marked **verified** (checked in code, a test, or a measured
 run, with where) or **to check** (believed, not yet shown). As of
-2026-12-02.
+2026-12-04.
 
 ## 1. The contract: speak blind-relay over hyperdht
 
@@ -37,8 +37,8 @@ wire-compatible with Adhal if it is wire-compatible with Pear's
 
 Nothing in Adhal changes for a different host. **Verified** on real
 networks with Pear's relay (2026-11-13 and 2026-11-24 trials, below),
-with sluice 0.1.0 (2026-11-27, below), and on a testnet with the Node
-host above.
+with sluice 0.1.0 (2026-11-27, below), with sluice with its caps set
+(2026-12-04, below), and on a testnet with the Node host above.
 
 ## 2. How Adhal uses a relay
 
@@ -93,13 +93,20 @@ All of this is the host's to decide; Adhal sets none of it
   periodic check of `bytesReceived` are enough, and destroying both
   legs ends the pairing. `cutAfterBytes` in `cli/test-helpers/relay.js`
   is a working example, and the cut-off test runs real CLIs against it.
+  **Verified** on real networks with sluice's caps (2026-12-04,
+  `docs/trials/20261205T0154Z`): with `--max-pairing-bytes 30MB` and
+  `--max-pairing-time 10m`, 40 relayed drops through Adhal's CLIs, and
+  no pairing cut. The largest carried 19.69 MB.
 - **Refusing connections:** hyperdht's server `firewall(remotePublicKey,
   remotePayload, clientAddress)` hook, for limits per IP address or an
   allowlist. **Verified** on a testnet with hyperdht clients
   (2026-12-02, sluice's `test/limits.test.js`): the hook runs once per
   dial, before any session exists, and a refused dial fails after about
   4 s with `PEER_CONNECTION_FAILED`. Adhal counts that as one of its
-  relay dials. Not yet exercised with Adhal's CLIs.
+  relay dials. On real networks with Adhal's CLIs (2026-12-04), sluice's
+  limits per address (`--max-sessions-per-ip 32`, `--ip-rate 128/10m`)
+  refused none of the run's 80 sessions. A refusal itself hasn't been
+  seen with Adhal's CLIs.
 - **Throughput shaping** cannot be done on the native path. It needs
   the operating system's traffic control, or forwarding in JavaScript
   (slow; `tamper` in the test helper does it).
@@ -120,16 +127,19 @@ All of this is the host's to decide; Adhal sets none of it
 
 ## 4. Measured: what real relayed drops look like
 
-Four runs of 40 trials of 10 MB, Linux on Starlink and macOS on
+Five runs of 40 trials of 10 MB, Linux on Starlink and macOS on
 Comcast, both on ProtonVPN, so both NATs randomized, on one DigitalOcean
-server: two through Pear's relay and two through sluice, with its
+server: two through Pear's relay and three through sluice, with its
 pairing log on ([`ARCHITECTURE.md`](ARCHITECTURE.md), Measured on real
 networks; the run directories under `docs/trials/20261114T0152Z`,
-`docs/trials/20261125T0147Z`, `docs/trials/20261127T2027Z`, and
-`docs/trials/20261202T0249Z`, the last two with sluice's log, addresses
-replaced). The last is the first with Adhal's fix for relayed
-connections closed before the handshake (`waitForOwnPunch`, §5), and
-the version of sluice it ran isn't in that day's log. Another run, on 2026-11-25
+`docs/trials/20261125T0147Z`, `docs/trials/20261127T2027Z`,
+`docs/trials/20261202T0249Z`, and `docs/trials/20261205T0154Z`, the last
+three with sluice's log, addresses replaced). The last two have Adhal's
+fix for relayed connections closed before the handshake
+(`waitForOwnPunch`, §5); the version of sluice they ran isn't in their
+days' logs. The last ran sluice with its caps set: `--max-pairing-bytes
+30MB --max-pairing-time 10m --max-sessions-per-ip 32
+--max-pairings-per-ip 16 --ip-rate 128/10m`. Another run, on 2026-11-25
 (`docs/trials/20261126T0056Z`), is not in the table: the Mac's exit
 server gave a consistent NAT, so 27 of 39 drops connected directly and
 only 12 through the relay, with connects at most 21.9 s. Nor is the
@@ -139,16 +149,17 @@ pairings that carried a file moved 11.0 to 15.0 MB, both legs together
 (median 11.3 MB), the longest lasted 28.0 s, and the most in one drop
 was 4.
 
-| | 2026-11-13, Pear | 2026-11-24, Pear | 2026-11-27, sluice | 2026-12-01, sluice, with the fix |
-| --- | --- | --- | --- | --- |
-| Completed, per role | 38 of 40 | 35 of 40 | 35 of 40 senders, 36 of 40 receivers | 39 of 40 |
-| Throughput through the relay, transfer medians | about 0.75 to 0.87 MB/s | about 0.72 to 0.81 MB/s | about 0.74 to 0.78 MB/s | about 0.81 to 1.07 MB/s |
-| Relay dials in a drop that failed | 22 | 20 and 20 | 1: every failure was mid-file | 1: the failure was mid-file |
-| Most pairings in one drop | not measured | not measured | 18, 17 of them closed early | 1 |
-| Connect, drops that lost no relayed attempt | about 6 to 19 s | 5 to 17 s | 4.5 to 16.1 s | 5.7 to 17.5 s, every drop |
-| Connect, drops that lost some | up to 127 s | 21 to 171 s | 19.6 to 96.0 s | none lost one |
-| Bytes through the relay in one pairing, both legs | not measured | not measured | 8.8 to 20.6 MB (median 11.2 MB) | 10.9 to 21.3 MB (median 11.3 MB) |
-| Longest pairing | not measured | not measured | 92.5 s | 23.0 s |
+| | 2026-11-13, Pear | 2026-11-24, Pear | 2026-11-27, sluice | 2026-12-01, sluice, with the fix | 2026-12-04, sluice with its caps, with the fix |
+| --- | --- | --- | --- | --- | --- |
+| Completed, per role | 38 of 40 | 35 of 40 | 35 of 40 senders, 36 of 40 receivers | 39 of 40 | 39 of 40 |
+| Throughput through the relay, transfer medians | about 0.75 to 0.87 MB/s | about 0.72 to 0.81 MB/s | about 0.74 to 0.78 MB/s | about 0.81 to 1.07 MB/s | about 0.71 to 0.72 MB/s |
+| Relay dials in a drop that failed | 22 | 20 and 20 | 1: every failure was mid-file | 1: the failure was mid-file | 1: the failure was mid-file |
+| Most pairings in one drop | not measured | not measured | 18, 17 of them closed early | 1 | 1 |
+| Connect, drops that lost no relayed attempt | about 6 to 19 s | 5 to 17 s | 4.5 to 16.1 s | 5.7 to 17.5 s, every drop | 5.8 to 22.0 s, every drop |
+| Connect, drops that lost some | up to 127 s | 21 to 171 s | 19.6 to 96.0 s | none lost one | none lost one |
+| Bytes through the relay in one pairing, both legs | not measured | not measured | 8.8 to 20.6 MB (median 11.2 MB) | 10.9 to 21.3 MB (median 11.3 MB) | 10.8 to 19.7 MB (median 11.4 MB) |
+| Longest pairing | not measured | not measured | 92.5 s | 23.0 s | 89.2 s, the failure; 38.3 s for one that completed |
+| Pairings cut or sessions refused by the host's caps | no caps | no caps | no caps | no caps | none |
 
 What this means for a host's limits:
 
@@ -159,8 +170,8 @@ What this means for a host's limits:
   to 32 per drop, or 64 when both sides name the relay. The typical
   figure has changed. Before `waitForOwnPunch`, a drop could make 20 or
   more in its first 4 minutes, all legitimate (2026-11-13, 2026-11-24,
-  and 18 pairings in one drop on 2026-11-27). Since, the one run measured
-  made one per drop (2026-12-01). The bound is what holds on every path.
+  and 18 pairings in one drop on 2026-11-27). Since, both runs measured
+  made one per drop (2026-12-01 and 2026-12-04). The bound is what holds on every path.
   A host can't tell which drop a request belongs to, because tokens and
   client keys are fresh (§2), so the burst has to be allowed per IP
   address, and an address shared by many users (the next point) needs a
@@ -176,6 +187,13 @@ What this means for a host's limits:
 - **A 10 GB file at the measured throughput takes about 3.5 hours.** A
   duration cap below the transfers a group wants to allow cuts them off.
   Resume makes that recoverable, not free.
+- **Sized as above, the caps cut nothing legitimate in one run.** With
+  sluice's caps set for 10 MB files (2026-12-04), no pairing was cut and
+  no session refused in 40 relayed drops. The largest pairing used 66%
+  of the 30 MB byte cap, and would have used 79% of 25 MB. Each address
+  held one session at a time and opened at most 3 in any 10 minutes.
+  That is one run on one pair of networks, all relayed. Caps per address
+  haven't yet met many users behind one address.
 
 ## 5. Open problems a host can help with
 
@@ -206,9 +224,10 @@ sluice's is.
   20 bytes are the one packet its stream sent as it closed. Nothing a
   host does causes or prevents it. The fix is Adhal's (`waitForOwnPunch`,
   2026-11-29): it holds such a connection back until the punch settles,
-  and keeps it if the punch fails. **Verified** on one run with both NATs
-  randomized (`docs/trials/20261202T0249Z`): the fix acted in 8 drops,
-  each relayed connection waiting 48 ms to 1.86 s for a punch that then
+  and keeps it if the punch fails. **Verified** on two runs with both
+  NATs randomized (`docs/trials/20261202T0249Z` and
+  `docs/trials/20261205T0154Z`): the fix acted in 8 drops in each, each
+  relayed connection waiting 48 ms to 2.24 s for a punch that then
   aborted and carrying its drop. No relayed connection closed early, and
   every drop made one pairing.
 - **Transfers lost mid-file in one direction.** On 2026-11-24, three
@@ -226,7 +245,12 @@ sluice's is.
   the wire never reached the relay, and of the 0.68 MB of
   acknowledgments Linux sent, 0.16 MB did, with nothing from Linux after
   15.2 s. So Linux's side, through Starlink and its VPN exit, can lose
-  data too. A host can't fix it, but its byte counts are how a host can
+  data too. On 2026-12-04, with sluice's caps set, one more did,
+  macOS → Linux: nothing from the Mac reached the relay after 7.9 s into
+  the pairing, so no retransmission of a packet Linux was missing, at
+  8.65 MB of the file, got through. Linux's link with the relay timed out about 15 s
+  later. The relay forwarded all it received, and no cap applied. A host
+  can't fix it, but its byte counts are how a host can
   show that a lost transfer wasn't its doing.
 
 ## 6. Testing a host against Adhal

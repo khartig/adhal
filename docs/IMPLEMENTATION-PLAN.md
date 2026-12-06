@@ -290,11 +290,20 @@ against 4 is within chance (p ≈ 0.12); the trace is what ties the change
 to the fix. The one failure was lost mid-file with loss both ways,
 Linux's acknowledgments included, so Linux's path can lose data too.
 
+The next run (2026-12-04, `docs/trials/20261205T0154Z`), on the same
+kind of pair through sluice with its caps set, repeated it: 39 of 40 in
+both roles, one pairing per drop, no relayed connection closed early,
+and the fix acting in 8 drops, with waits of 636 ms to 2.24 s that match
+the trace to within 5 ms. The caps cut and refused nothing (§8, the
+order from here, step 1). Its one failure was the Mac's upstream again:
+nothing from the Mac reached sluice after 7.9 s into the pairing, and
+Linux's link with sluice timed out about 15 s later.
+
 **Still watched: the `Duplicate connection` fix (`57eee5f`).** The
 failure it fixes happened once, on 2026-11-25 (run B trial 16), and
-hasn't happened again in the three runs since. None shows the fix
-acting: the two that report `duplicatesRefused` (from 2026-11-27
-evening) have it at 0 throughout. It needs a pair where some punches
+hasn't happened again in the four runs since. None shows the fix
+acting: the three that report `duplicatesRefused` (from 2026-11-27
+evening on) have it at 0 throughout. It needs a pair where some punches
 succeed, so that a relay retry can race a direct pairing. The runs with
 both exits randomized can't produce that, and the one with a consistent
 exit, on 2026-11-27 evening, didn't. It stays
@@ -304,48 +313,41 @@ has shown it. It no longer holds up the work below. Every trial run
 from here reports it, as `dup=` in trial lines and `duplicatesRefused`
 in the JSON. A trial with `dup=` that still succeeded confirms it; a
 `Duplicate connection` failure without `dup=` means it missed a case.
-`waitForOwnPunch` is watched the same way, through `wait=`, since one
-run confirmed it. Confirming it was the first step of the order below
+`waitForOwnPunch` is watched the same way, through `wait=`, since two
+runs confirmed it. Confirming it was the first step of the order below
 until 2026-12-01.
 
 The order from here:
 
-1. **Deploy sluice with its caps, and verify them in a trial run.**
-   The caps are implemented and tested in sluice itself (2026-12-02:
-   bytes and time per pairing; sessions, a rate, and pairings per IP
-   address; an allowlist; sizing in sluice's `docs/LIMITS.md`, from the
-   runs above and RELAY-HOSTS §2 and §4). What's left is a real-network
-   run with them set. Sluice stays experimental until it passes.
-   - **The pair:** both machines on randomized VPN exits, as on
-     2026-11-27 and 2026-12-01, so every drop goes through the relay
-     and the caps are in its path. Both machines' `nat at start` lines
-     are checked first; a consistent exit makes most drops direct.
-   - **The caps:** the ones sluice's LIMITS.md gives for 10 MB files,
-     so the run tests their margins rather than caps no 10 MB drop
-     comes near: `--max-pairing-bytes 25MB` (the largest pairing
-     measured is 21.3 MB), `--max-pairing-time 10m` (the longest is
-     92.5 s), `--max-sessions-per-ip 32`, `--max-pairings-per-ip 16`,
-     and `--ip-rate 128/10m`.
-   - **The record:** sluice restarted for the run, with its pairing
-     log on, so the log opens with a `relay-start` record of the
-     version and the limits set. The exact command line goes in the
-     run's ENVIRONMENT.md. `relay-start` also has the relay's public
-     key, which comes out with the addresses before the log is
-     committed.
-   - **It passes if:** the pairing log has no pairing with `cut` set
-     and no `refusals` record; the results are about those of
-     2026-12-01 (39 of 40 in both roles); and any failure is lost
-     mid-file, with sluice's byte counts placing the loss on the
-     network path. 40 trials can't tell 39 of 40 from 37, so the clean
-     log is the evidence that matters.
-   - **Optionally,** a few drops with a byte cap below the file
-     (`--max-pairing-bytes 5MB`) show a cut on real networks: the
-     CLI's relay note and a resume with a new code. Sluice's
-     `test/adhal.test.js` already checks this with Adhal's CLIs on one
-     machine (opt-in, with `ADHAL_DIR`), so this is extra, not a condition.
+1. **Done (2026-12-04): sluice deployed with its caps, and verified in
+   a trial run** (`docs/trials/20261205T0154Z`). The caps were
+   implemented and tested in sluice itself on 2026-12-02 (bytes and time
+   per pairing; sessions, a rate, and pairings per IP address; an
+   allowlist; sizing in sluice's `docs/LIMITS.md`). The run, both
+   machines on randomized VPN exits so every drop went through the
+   relay, with `--max-pairing-bytes 30MB --max-pairing-time 10m
+   --max-sessions-per-ip 32 --max-pairings-per-ip 16 --ip-rate 128/10m`,
+   met each condition set for it:
+   - **No pairing cut, no session refused:** all 41 pairings in the log
+     have `cut` null, and there is no `refusals` record. The largest
+     pairing carried 19.69 MB, the longest that completed lasted 38.3 s,
+     and each address held one session at a time.
+   - **Results about those of 2026-12-01:** 39 of 40 in both roles, the
+     same.
+   - **The failure on the network path:** run A trial 5, macOS → Linux.
+     Sluice's counts show nothing from the Mac arriving after 7.9 s into
+     the pairing, and sluice forwarding all it received.
+
+   Two things differed from what was planned. The byte cap was 30 MB,
+   not 25 MB; the largest pairing would have used 79% of 25 MB. And
+   sluice was started before the run's UTC day, so that day's log has no
+   `relay-start` record and sluice's version isn't recorded; the
+   operator's command line is in the run's ENVIRONMENT.md instead. The
+   optional cut on real networks wasn't run; sluice's
+   `test/adhal.test.js` covers it on one machine.
 2. **Publish sluice's first release on npm, as `sluice-relay`, and
-   take `--relay` out of experimental with it.** A passing step 1 is
-   what makes sluice publishable and no longer experimental.
+   take `--relay` out of experimental with it.** This is next: step 1
+   passing is what makes sluice publishable and no longer experimental.
    Adhal's `--relay` leaves experimental in the same step (decided
    2026-12-02): its six merge gates are met (THREAT-MODEL §8), the early
    closes are fixed, and the mid-file losses are the network paths'.
