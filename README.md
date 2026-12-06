@@ -80,8 +80,8 @@ connects through a relay you name when a direct connection fails. It
 left experimental on 2026-12-05: all six of its merge gates are met
 ([`THREAT-MODEL.md`](docs/THREAT-MODEL.md) §8), and with both NATs
 randomized, two runs through it completed 39 of 40 drops each, their one
-failure apiece lost on the network path. The fix for relayed connections
-closed before the handshake is in the first Adhal release after 0.1.2.
+failure apiece lost on the network path. 0.1.3 is the first release
+with the relay.
 Any blind-relay works, Pear's `pear blind-relay start` included. A relay
 host with its own limits, for a group to run itself, is a separate
 project: [sluice](https://github.com/khartig/sluice), on npm as

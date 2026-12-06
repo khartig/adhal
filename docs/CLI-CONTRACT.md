@@ -1,7 +1,7 @@
 # The CLI's output contract (W13)
 
-**Implemented after 0.1.2, and not yet in a release.** The four decisions the draft left
-open are recorded in §8.
+**First released in 0.1.3.** The four decisions the draft left open are
+recorded in §8.
 
 What `ad-hal-send` and `ad-hal-receive` promise to a script: a receive
 that writes the file to stdout, for `ad-hal-receive --stdout | tar x`,

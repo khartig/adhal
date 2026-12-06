@@ -575,8 +575,8 @@ runs with both NATs randomized (`docs/trials/20261202T0249Z` and
 loss on the machines' own network paths, per a relay host's byte counts;
 resume recovers them (gate 4). Decided on 2026-12-02, and done with the
 first release of sluice, the relay host those runs used. The relay is
-part of what a release claims from the first Adhal release after 0.1.2,
-the first with the fix. Adhal still depends on no particular relay.
+part of what a release claims from 0.1.3, the first release with the
+relay. Adhal still depends on no particular relay.
 
 ---
 

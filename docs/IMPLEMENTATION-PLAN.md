@@ -175,7 +175,7 @@ has all 21).
 
 From the macOS + Linux CLI: optional relay (under §3) → LAN discovery
 (mDNS/multicast) → macOS + Linux desktop app → **Windows** → **Android** →
-**iOS spike, then build**.
+**iOS trial build, then build**.
 
 The relay moved to the front on 2026-11-08. Without one, a drop between
 two randomized NATs cannot connect at all (0 of 80, 2026-11-04). It is
@@ -360,9 +360,9 @@ The order from here:
    RELEASE-READINESS.md, SECURITY-REVIEW.md, POSITIONING.md,
    ARCHITECTURE.md, RELAY-HOSTS.md, and §3, §6, and §8 here were
    reworded on 2026-12-05. **Still to do:** the Adhal release that ships
-   it. No release so far has `waitForOwnPunch` (0.1.2 predates it), so
-   the first after 0.1.2 is the one the docs now describe, and its notes
-   say so (`docs/releases/`, and the GitHub release).
+   it, 0.1.3. No release so far has the relay at all (0.1.2 was cut on
+   2026-10-27, before it), so 0.1.3 is the one the docs now describe. Its
+   notes are drafted (`docs/releases/0.1.3.md`), for the GitHub release.
 3. **Then LAN discovery begins**, once that Adhal release is out.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
