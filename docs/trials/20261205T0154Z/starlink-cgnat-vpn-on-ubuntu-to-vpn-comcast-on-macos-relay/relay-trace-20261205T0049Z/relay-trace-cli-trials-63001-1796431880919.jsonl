@@ -1,0 +1,5 @@
+{"at":"2026-12-05T00:51:20.919Z","ms":17,"ev":"trace-start","script":"cli-trials","pid":63001,"node":"v24.22.1"}
+{"at":"2026-12-05T00:51:21.376Z","ms":473,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-12-05T00:51:21.636Z","ms":732,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-12-05T00:51:21.670Z","ms":766,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-12-05T00:51:21.778Z","ms":874,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}

@@ -1,0 +1,27 @@
+{"at":"2026-12-05T02:02:21.094Z","ms":39,"ev":"trace-start","script":"swarm-send","pid":21558,"node":"v24.22.1"}
+{"at":"2026-12-05T02:02:21.190Z","ms":134,"ev":"wrapped","module":"udx-native","version":"1.21.1"}
+{"at":"2026-12-05T02:02:21.225Z","ms":168,"ev":"wrapped","module":"@hyperswarm/secret-stream","version":"6.9.2"}
+{"at":"2026-12-05T02:02:21.230Z","ms":174,"ev":"wrapped","module":"blind-relay","version":"1.6.1"}
+{"at":"2026-12-05T02:02:21.242Z","ms":185,"ev":"wrapped","module":"hyperdht","version":"6.36.0"}
+{"at":"2026-12-05T02:02:24.343Z","ms":3287,"ev":"dht-connect","socket":1,"peer":"3cd7cee6c4e2","relayThrough":false}
+{"at":"2026-12-05T02:02:26.162Z","ms":5106,"ev":"secret-destroy","socket":1,"stream":null,"pairing":null,"opened":true,"error":{"code":"HOLEPUNCH_ABORTED","message":"HOLEPUNCH_ABORTED: Holepunch aborted"},"stack":["maybeDestroyEncryptedSocket (hyperdht/lib/connect.js:769:21)","Holepuncher.onabort (hyperdht/lib/connect.js:240:5)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","destroyPuncher (hyperdht/lib/connect.js:846:28)","abort (hyperdht/lib/connect.js:789:3)","async probeRound (hyperdht/lib/connect.js:669:5)","async holepunch (hyperdht/lib/connect.js:293:13)","async connectAndHolepunch (hyperdht/lib/connect.js:209:3)"]}
+{"at":"2026-12-05T02:02:26.164Z","ms":5108,"ev":"udx-destroy","stream":2,"udxId":4022648140,"pairing":null,"connected":false,"error":null,"stack":["NoiseSecretStream.<anonymous> (hyperdht/lib/connect.js:120:34)","NoiseSecretStream.emit (node:events:526:24)","ReadableState.afterDestroy (streamx/index.js:575:10)","NoiseSecretStream._destroy (@hyperswarm/secret-stream/index.js:542:5)","ReadableState.updateNonPrimary (streamx/index.js:451:16)","ReadableState.update (streamx/index.js:425:14)","ReadableState.updateReadNT (streamx/index.js:628:10)"]}
+{"at":"2026-12-05T02:02:26.164Z","ms":5108,"ev":"secret-close","socket":1}
+{"at":"2026-12-05T02:02:29.347Z","ms":8291,"ev":"udx-destroy","stream":3,"udxId":60266535,"pairing":null,"connected":false,"error":null,"stack":["Holepuncher.onabort (hyperdht/lib/server.js:449:48)","Holepuncher.destroy (hyperdht/lib/holepuncher.js:308:12)","Server._abort (hyperdht/lib/server.js:682:30)","Server._onpeerholepunch (hyperdht/lib/server.js:550:19)","Router.onpeerholepunch (hyperdht/lib/router.js:225:31)","HyperDHT.onrequest (hyperdht/index.js:415:22)","HyperDHT._onrequest (dht-rpc/index.js:684:14)","IO.onmessage (dht-rpc/lib/io.js:102:12)"]}
+{"at":"2026-12-05T02:02:29.355Z","ms":8299,"ev":"dht-connect","socket":4,"peer":"3cd7cee6c4e2","relayThrough":true}
+{"at":"2026-12-05T02:02:29.589Z","ms":8533,"ev":"dht-connect","socket":5,"peer":"relay","relayThrough":false}
+{"at":"2026-12-05T02:02:29.592Z","ms":8535,"ev":"pair-request","pairing":"6e6db795a86d8f51","initiator":true,"stream":6,"udxId":3489537055}
+{"at":"2026-12-05T02:02:30.379Z","ms":9323,"ev":"udx-connect","stream":7,"udxId":2953360760,"remoteUdxId":2094218235,"pairing":null,"destroying":false,"destroyed":false}
+{"at":"2026-12-05T02:02:30.379Z","ms":9323,"ev":"secret-start","socket":5,"stream":7,"pairing":null,"initiator":true,"destroying":false}
+{"at":"2026-12-05T02:02:30.380Z","ms":9323,"ev":"secret-open","socket":5,"stream":7,"pairing":null}
+{"at":"2026-12-05T02:02:30.747Z","ms":9691,"ev":"pair-matched","pairing":"6e6db795a86d8f51","stream":6,"remoteUdxId":3406092055}
+{"at":"2026-12-05T02:02:30.747Z","ms":9691,"ev":"udx-connect","stream":6,"udxId":3489537055,"remoteUdxId":3406092055,"pairing":"6e6db795a86d8f51","destroying":false,"destroyed":false}
+{"at":"2026-12-05T02:02:30.748Z","ms":9691,"ev":"secret-start","socket":4,"stream":6,"pairing":"6e6db795a86d8f51","initiator":true,"destroying":false}
+{"at":"2026-12-05T02:02:30.748Z","ms":9692,"ev":"secret-open","socket":4,"stream":6,"pairing":"6e6db795a86d8f51"}
+{"at":"2026-12-05T02:02:30.750Z","ms":9694,"ev":"pair-request-closed","pairing":"6e6db795a86d8f51","stream":6}
+{"at":"2026-12-05T02:02:42.063Z","ms":21007,"ev":"secret-close","socket":4}
+{"at":"2026-12-05T02:02:42.071Z","ms":21014,"ev":"secret-destroy","socket":5,"stream":7,"pairing":null,"opened":true,"error":null,"stack":["destroyRelayConnection (hyperdht/lib/relay-connection.js:59:22)","UDXStream.<anonymous> (hyperdht/lib/connect.js:828:26)","UDXStream.emit (node:events:526:24)","ReadableState.afterDestroy (streamx/index.js:575:10)","UDXStream._destroyContinue (udx-native/lib/stream.js:329:5)","UDXStream._onclose (udx-native/lib/stream.js:465:27)"]}
+{"at":"2026-12-05T02:02:42.071Z","ms":21015,"ev":"udx-destroy","stream":7,"udxId":2953360760,"pairing":null,"connected":true,"error":null,"stack":["NoiseSecretStream._predestroy (@hyperswarm/secret-stream/index.js:453:22)","NoiseSecretStream.destroy (streamx/index.js:764:12)","destroyRelayConnection (hyperdht/lib/relay-connection.js:59:22)","UDXStream.<anonymous> (hyperdht/lib/connect.js:828:26)","UDXStream.emit (node:events:526:24)","ReadableState.afterDestroy (streamx/index.js:575:10)","UDXStream._destroyContinue (udx-native/lib/stream.js:329:5)"]}
+{"at":"2026-12-05T02:02:42.072Z","ms":21016,"ev":"udx-close","stream":6,"pairing":"6e6db795a86d8f51","bytesSent":10706876,"bytesReceived":221442,"packetsSent":9150,"packetsReceived":9091}
+{"at":"2026-12-05T02:02:42.072Z","ms":21016,"ev":"udx-close","stream":7,"pairing":null,"bytesSent":388,"bytesReceived":348,"packetsSent":8,"packetsReceived":6}
+{"at":"2026-12-05T02:02:42.072Z","ms":21016,"ev":"secret-close","socket":5}
