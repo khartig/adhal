@@ -98,6 +98,20 @@ gates):
   Adhal, with what is measured and what is open, is in
   [`RELAY-HOSTS.md`](RELAY-HOSTS.md).
 
+**LAN discovery** ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md) §3, with
+its gates in §6):
+
+- **Nothing from the secret, nothing persistent.** The beacon carries a
+  tag from the nameplate, a port, and constants: no hostname, no stable
+  identifier. The Noise keypair is the drop's own announce keypair.
+- **One attempt cap** for the LAN and the DHT together, and the same
+  handshake and sealed channel, unchanged.
+- **Anyone can send a beacon, so the sender trusts none.** It dials
+  only the beacon's source address, on the local subnet, a capped number
+  of times per drop, so a forged beacon cannot point it elsewhere.
+- **`--no-lan` means no LAN socket and no packet**, and neither path's
+  failure ends a drop the other can still complete.
+
 **Platform order: macOS + Linux → Windows → Android → iOS.** macOS and
 Linux are where development, testing, and every measurement so far have
 run, and where #4 lands. Windows is not supported for security purposes
@@ -359,11 +373,19 @@ The order from here:
    THREAT-MODEL.md §8 (with a "Leaving experimental" paragraph),
    RELEASE-READINESS.md, SECURITY-REVIEW.md, POSITIONING.md,
    ARCHITECTURE.md, RELAY-HOSTS.md, and §3, §6, and §8 here were
-   reworded on 2026-12-05. **Still to do:** the Adhal release that ships
-   it, 0.1.3. No release so far has the relay at all (0.1.2 was cut on
-   2026-10-27, before it), so 0.1.3 is the one the docs now describe. Its
-   notes are drafted (`docs/releases/0.1.3.md`), for the GitHub release.
-3. **Then LAN discovery begins**, once that Adhal release is out.
+   reworded on 2026-12-05. 0.1.3 is the first release with the relay
+   (0.1.2 was cut on 2026-10-27, before it); its notes are
+   `docs/releases/0.1.3.md`.
+3. **Done (2026-12-05): 0.1.3 released**, on npm as
+   [`@ad-hal/cli`](https://www.npmjs.com/package/@ad-hal/cli) and
+   [`@ad-hal/engine`](https://www.npmjs.com/package/@ad-hal/engine).
+4. **Now: LAN discovery.** Its design, constraints, gates, and trial
+   pass criteria are in [`LAN-DISCOVERY.md`](LAN-DISCOVERY.md), accepted
+   on 2026-12-07, and its threat model is THREAT-MODEL §9. Next is the
+   code, against its six gates. Decided on 2026-12-07: on by default, in
+   parallel with the DHT, with `--no-lan`; Adhal's own UDP multicast
+   beacon rather than mDNS; specified additively and versioned on its
+   own, so `v2-final` stands.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
 key (§3).

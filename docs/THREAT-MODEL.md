@@ -117,6 +117,13 @@ not worth doing on speculation, because the 4 s value was arrived at by
 measurement: any back-off has to be measured as not costing reliability,
 which is W14's kind of run.
 
+### 3.5 To everyone on the local network (planned)
+
+LAN discovery is designed but not built
+([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md), accepted 2026-12-07). It will
+be on by default, so once it ships a drop is visible on the local
+network whichever path pairs it. What that exposes, and to whom, is §9.
+
 ---
 
 ## 4. The key hierarchy, and the invariant it depends on
@@ -580,7 +587,127 @@ relay. Adhal still depends on no particular relay.
 
 ---
 
-## 9. Known gaps
+## 9. The LAN boundary
+
+**Planned, not built.** The design was accepted on 2026-12-07
+([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)). None of the gates below is met,
+because there is no code yet, and the LAN path is outside what any
+release claims until all of them are. As with the relay (§8), the
+constraints are written down before the code, because the LAN is the
+easiest place to give back what §4 protects: a beacon that carried a
+device name would make every drop from one machine recognizable to
+everyone on its network.
+
+**What LAN discovery is.** The receiver beacons on the local network,
+about once a second, to the group 239.255.65.68, UDP port 16708, with
+TTL 1. The sender sends one query when it starts and dials the receiver
+over TCP. On that connection runs a Noise session
+(`@hyperswarm/secret-stream`, with the drop's own announce keypair),
+then the v2 handshake and sealed channel, unchanged. It runs in parallel
+with the DHT, and the first path to pair wins. `--no-lan` turns it off.
+
+### 9.1 What is exposed, and to whom
+
+**The audience is everyone on the network segment.** On Wi-Fi, that is
+everyone associated with the same network, which on a café's or a
+conference's network is strangers. Whoever runs the network sees it too.
+That is a different audience from the DHT's (§3.1, the nodes near the
+topic), and a closer one: they are in the room, or near it.
+
+They can see:
+
+- **That a drop is waiting or starting**, and when. The receiver's
+  beacons say so once a second, for as long as the join timeout allows
+  (30 s by default), and the sender's query says a sender has started.
+- **Both machines' LAN addresses**, and from the frames, their **MAC
+  addresses**. Adhal adds no identifier, but it cannot hide the ones the
+  network already has. A machine's MAC and LAN address last across
+  drops on that network (some systems use a different MAC per Wi-Fi
+  network, which still lasts on that one), so a LAN observer can tell
+  that two drops came from the same machine. Any other traffic from the
+  machine gives that away too; the LAN path makes it visible for drops.
+- **The nameplate.** The beacon's tag is a hash of the nameplate alone,
+  domain-separated from the DHT topic, and the 7772² ≈ 6.0 × 10⁷
+  possible nameplates hash in seconds. That is the same exposure the
+  topic already has (PROTOCOL §2: the nameplate is a rendezvous label,
+  not a secret).
+- **The connection's sizes and timing**, as on any path (§3.3). Noise is
+  underneath the sealed channel here too, so nothing else is legible.
+
+They cannot see the secret, filenames, contents, digests, or any
+identity that outlives the drop. The beacon carries the tag, a port, and
+constants, and nothing derived from the secret leaves the process before
+the PAKE (LAN-DISCOVERY §3).
+
+**With internet, the LAN path exposes a drop that would have paired over
+the DHT anyway.** That is the cost of having it on by default, decided
+on 2026-12-07 so that drops with no internet work with no flags.
+Someone on a network they do not trust can pass `--no-lan`, which opens
+no LAN socket and sends no packet (gate 4).
+
+### 9.2 What an active attacker on the LAN can do
+
+- **Guess the secret.** Anyone who hears a beacon has the nameplate and
+  can connect and guess. Each guess costs a live protocol run, and is
+  counted against the drop's one attempt cap of 100, shared with the DHT
+  path (§5.3, gate 2). The LAN is not a second budget.
+- **Forge beacons.** Nothing in a beacon is authenticated, and on a LAN
+  a UDP source address can be forged too, so a forged ANNOUNCE can make
+  the sender dial any host on its subnet at a port the forger chooses.
+  This is bounded rather than prevented. The sender dials only a
+  beacon's source address, only on the subnet of the interface it
+  arrived on, at most 16 times per drop and 4 at once, and writes nothing
+  but the Noise handshake before the receiver's HELLO (gate 3). So the
+  most a forger can make the sender do is open 16 small connections on
+  its own subnet. A forger posing as the receiver cannot complete the
+  handshake without the secret, and the REPLY it reads counts as a guess
+  (`ERR_REPLY_UNANSWERED`, PROTOCOL §6).
+- **Deny the LAN path.** Forged beacons can use up the sender's 16
+  dials before it reaches the real receiver, and anyone on the segment
+  can drop or jam multicast. Then the drop goes on over the DHT. With no
+  internet the LAN path is the only one, and an attacker on the segment
+  can deny the drop, as anyone on a shared medium can deny any traffic
+  on it. Accepted.
+- **Use the receiver as a reflector.** A QUERY of 43 bytes gets an
+  ANNOUNCE of 45, at most once a second per source address, and only
+  within the subnet, since TTL is 1. That is no useful amplification.
+  Accepted.
+- **Connect to the receiver's listener.** The receiver listens only on
+  the addresses it beacons from, never on every address, so the
+  listener is not offered on a public interface. A connection to it is a
+  candidate like any DHT one: the same handshake deadline, backoff, and
+  counting (§5.4).
+
+### 9.3 The invariant, unchanged
+
+§4's invariant holds on the LAN path as it is: the only key it uses is
+the drop's announce keypair, generated for the drop and discarded with
+it. Reusing it is what lets a sender that reaches the receiver over both
+the LAN and the DHT be recognized as one peer (`samePeer`,
+LAN-DISCOVERY §5). It is shown only to a peer that connects, as on the
+DHT, and never put in a beacon.
+
+### 9.4 Merge gates
+
+LAN-DISCOVERY §6 has them in full, each with the test that shows it and
+a planted bug that must fail that test. In short, all **not met** (not
+built):
+
+1. The beacon carries only its fields: the tag, a port, and constants.
+2. One attempt cap for the LAN and the DHT together.
+3. The sender trusts no beacon: only its source, on the subnet, at most
+   16 dials per drop and 4 at once.
+4. `--no-lan` means no LAN socket and no packet.
+5. Neither path's failure ends a drop the other can still complete.
+6. A sender that connects over both paths completes, with no
+   `ERR_DROP_TAKEN` to itself and nothing counted.
+
+Real-network trials, T1 to T4 in LAN-DISCOVERY §7, come after the gates
+and before the LAN path is part of what a release claims.
+
+---
+
+## 10. Known gaps
 
 As of W16. Each one names the work item that would close it, or says why
 it stays open.

@@ -1,0 +1,332 @@
+# LAN discovery: design, constraints, and gates
+
+**Status: design accepted, 2026-12-07. Nothing here is built.** This is
+Stage 3's second step ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md)
+§8). As with the relay, the constraints come before the code (§3 there).
+The decisions below were made on 2026-12-07. Everything marked
+**to verify** is a hypothesis until someone has run it.
+
+---
+
+## 1. What it is for, and what it is not
+
+Two peers on one LAN **already connect directly when the internet works.**
+hyperdht's LAN shortcut won every one of 20 trials on one machine
+(2026-10-18, [`ARCHITECTURE.md`](ARCHITECTURE.md), "Measured on real
+networks"), with a median connect of 3.0 s, nearly all of it DHT
+rendezvous. So LAN discovery is not for getting a LAN pair to connect at
+all. It is for:
+
+1. **Drops with no internet, or with no reachable DHT.** That covers a
+   LAN whose uplink is down, a network that blocks the UDP hyperdht
+   needs, and two machines on one switch or hotspot with no uplink.
+   Today none of these can drop at all.
+2. **Pairing in milliseconds, not seconds**, when both are on one LAN.
+   That is a hypothesis until a run measures it (§7, T2).
+
+What it does not do:
+
+- **Isolated networks stay isolated.** Guest and main Wi-Fi behind one
+  router, 0 of 20 on 2026-10-19, are kept apart by the same isolation
+  that would drop a multicast beacon. Only a relay connects that pair,
+  as before.
+- **It does not cross routers.** The beacon is link-local in scope (§4).
+- **No device names, no "nearby devices" list.** A drop still starts from
+  a code. Showing who is nearby would need a persistent, displayable
+  identity, which contradicts the plan's #3 and is on its "deliberately
+  not building" list (trusted-device auto-accept).
+
+## 2. Decisions (2026-12-07)
+
+| | Decided | Over |
+|---|---|---|
+| Default | **On, in parallel with the DHT, with `--no-lan` to turn it off.** The first path to pair wins | Opt-in `--lan`; LAN only when the DHT fails |
+| Mechanism | **Adhal's own UDP multicast beacon**, specified with test vectors, no new dependency | mDNS / DNS-SD, through a new dependency, whose service names conventionally carry hostnames |
+| Specification | **Additive and versioned separately**: "LAN rendezvous v1", drafted in §4, in its own document once settled. `v2-final` stands, and a peer without LAN rendezvous still interoperates over the DHT | A v3 protocol revision |
+| IP version | **IPv4 only in v1**, IPv6 if T1 or T2 shows a need (§8) | IPv6 as well, from the start |
+| Wire values | **Group 239.255.65.68, UDP port 16708, at most 16 LAN dials per drop and 4 at once** (§4) | Leaving them to the first implementation |
+| Order | **This document first.** Code after it is reviewed | Code first, docs after |
+
+Accepted with the design on 2026-12-07: the LAN connection runs
+`@hyperswarm/secret-stream` (Noise) over TCP, with the drop's existing
+announce keypair (§5). It is already in the lockfile, through
+hyperswarm.
+
+## 3. Constraints that hold before the code exists
+
+These are the LAN counterpart of THREAT-MODEL §8's frozen constraints.
+§6 turns each one into a gate with a test.
+
+- **Nothing from the secret.** The beacon carries a tag derived from the
+  nameplate alone, which is public anyway (PROTOCOL §2). Nothing derived
+  from the secret leaves the process before the PAKE, on any path.
+- **Nothing persistent.** No hostname, user name, MAC-derived value,
+  install ID, or counter that outlives the drop. Every value in a beacon
+  is either the tag, a port chosen for this drop, or a constant. The
+  Noise keypair is the drop's announce keypair, generated for this drop
+  and discarded with it (THREAT-MODEL §4's invariant, unchanged).
+- **One drop, one attempt cap.** A LAN candidate runs the same handshake,
+  deadline, backoff, and counting as a DHT candidate, against the same
+  `AttemptCap` (PROTOCOL §6). Guessing over the LAN is not a second
+  budget. A late LAN candidate that confirms is sent `ERR_DROP_TAKEN`, as
+  a DHT one is.
+- **Same channel, same claims.** The v2 handshake and sealed channel run
+  unchanged over the LAN connection. PROTOCOL §12's claims rest on the
+  PAKE transcript, not the transport (§3.3 there), so they carry over
+  without a new argument.
+- **Anyone can send a beacon, so the sender trusts none.** The tag
+  comes from the public nameplate, and nothing in a beacon is
+  authenticated, so anyone on the network who knows the nameplate can
+  send one, and a stranger can send any. The handshake keeps such a
+  beacon from taking the drop. What it must not do is steer the sender's
+  machine: make it connect to another host on the network, such as a
+  router's admin page or a printer, or open thousands of connections.
+  So the sender dials only the beacon's UDP source address, and only
+  when it is on the subnet of the interface the beacon arrived on. The
+  port is the only thing a beacon says. LAN dials are capped: 16 per
+  drop, 4 at once (§4, "Dialing"). A sender writes nothing to a LAN
+  candidate beyond the Noise handshake before the receiver's HELLO. The
+  DHT is no different: anyone can announce on a topic, and Hyperswarm
+  dials at most 16 of them at once (`MAX_PARALLEL`).
+- **Off means off.** With `--no-lan`, no multicast socket is opened, no
+  listener is bound for the LAN, and no packet is sent to the group.
+- **Neither path can end the other.** A DHT that cannot be reached does
+  not end a drop while the LAN path is up, and a LAN path that cannot
+  start (no interface, multicast refused, permission denied) does not
+  end a drop while the DHT is up. A drop fails only when both have.
+- **Bounded noise.** A beacon goes out at most once a second per
+  interface, plus one answer per query, and only for as long as the join
+  timeout allows, as with THREAT-MODEL §3.4's re-announce.
+
+## 4. LAN rendezvous v1, the wire (draft)
+
+The values below were chosen on 2026-12-07 and are settled unless T1 or
+T2 shows a problem. This is still a draft, not a specification: nobody
+should implement from it before the first implementation and its test
+vectors exist.
+
+**Scope.** IPv4 multicast in the administratively scoped range
+239.255.0.0/16 (RFC 2365, "IPv4 Local Scope"), sent with TTL 1, so a
+router does not forward it.
+
+- **Group: 239.255.65.68.** 65.68 is ASCII `AD`. RFC 2365 reserves the
+  top /24 of each scope for relative assignments, and IANA lists ten of
+  them (SSDP's 239.255.255.250 is one), so the group sits well below
+  239.255.255.0. Local-scope addresses are assigned by whoever runs the
+  network, not by IANA, so there is no registry entry to hold, and none
+  to collide with. Unregistered use by other software cannot be ruled
+  out from a registry; a collision would cost only parsing, since a
+  datagram without the magic is ignored.
+- **UDP port: 16708** (0x4144, ASCII `AD`). Unassigned in IANA's
+  service-name and port registry (the block 16667–16788), checked
+  2026-12-08 UTC. It is below every common ephemeral range (Linux
+  32768–60999; macOS, Windows, and IANA's 49152–65535), so the OS does
+  not hand it out as a client's source port.
+- **Ethernet.** The group maps to MAC 01:00:5e:7f:41:44, which no
+  well-known group on the same LAN shares (SSDP's maps to
+  01:00:5e:7f:ff:fa).
+
+IPv4 only in v1 (§8, "IPv6"). Since a beacon carries no
+address, IPv6 could be added later as a second group without changing
+the format.
+
+**Roles.** The receiver makes the code, so it is always the first to
+wait. It listens on TCP and beacons. The sender listens to the group,
+sends one query when it starts so it does not wait for the next beacon,
+and dials.
+
+**Tag.**
+
+```
+tag = BLAKE2b-256(lv_cat("adhal-lan-v1:tag", nameplate))
+```
+
+`lv_cat` and the nameplate's canonical form are PROTOCOL §2's. The tag is
+domain-separated from the DHT topic, so the two never share a value. It
+hides nothing: anyone can hash the 7772² ≈ 6.0 × 10⁷ possible nameplates
+and recover the nameplate from the tag in seconds. That is the same
+exposure the DHT topic already has (PROTOCOL §2: "the nameplate is a
+rendezvous label, not a secret").
+
+**Messages.** All are fixed-length, so a parser has nothing to bound.
+
+| Field | Bytes | ANNOUNCE (receiver) | QUERY (sender) |
+|---|---|---|---|
+| magic `adhal-lan` | 9 | yes | yes |
+| version `0x01` | 1 | yes | yes |
+| type | 1 | `0x01` | `0x02` |
+| tag | 32 | yes | yes |
+| TCP port, big-endian | 2 | yes | absent |
+
+ANNOUNCE is 45 bytes and QUERY 43. A datagram of any other length, magic,
+version, or type is ignored and not counted. The receiver sends ANNOUNCE
+to the group once a second, and, unicast, to the source of each QUERY
+with its tag, at most once a second per source address. The sender sends
+QUERY once when it starts, and then relies on ANNOUNCE.
+
+**Dialing.** A LAN endpoint is an address and port from a beacon that
+passed §3's checks. The sender dials **at most 16 times per drop, with at
+most 4 dials open at once**, and dials an endpoint again only after its
+last dial to it has ended. Once the 16 are spent, it stops reading
+beacons and says so once (`lan-dials-capped`, as `relay-attempts-capped`
+does), and the DHT path carries on. The sizing: a real receiver is one
+endpoint per interface it beacons from, so one or two, and the rest is
+room for a dial that fails because the receiver's Wi-Fi drops briefly.
+The 4 at once keeps a flood of forged beacons from crowding out the real
+one while those dials wait out their deadlines. At worst a forger costs
+the sender 16 small connections. Guesses made over those connections
+still count against the one attempt cap of 100 (gate 2), so the dial cap
+bounds connections, not guesses.
+
+**Connection.** TCP to the beacon's source address and the announced
+port. On it, a `@hyperswarm/secret-stream` Noise session (proposed, §5),
+then PROTOCOL §3 onward exactly as on the DHT path: HELLO, REPLY,
+CONFIRM, then the sealed channel.
+
+**Test vectors.** The tag for PROTOCOL §2's example nameplate
+`acid-acorn`, and an ANNOUNCE and a QUERY byte for byte, go into
+`conformance/vectors/` when the values above are chosen. A second
+implementation needs the vectors, the multicast scope, and secret-stream's
+framing, which hyperdht already requires of it.
+
+## 5. How it fits the engine
+
+What exists, and what is missing.
+
+**Exists.** `stream-handshake.js` runs the v2 handshake over any stream
+the caller has connected. The loopback CLIs and the conformance suite
+already run it over plain TCP, which is PROTOCOL §3.3's claim made
+concrete. The AEAD channel, the transfer, and resume do not know which
+transport carries them.
+
+**Missing:**
+
+- **A beacon module** (`engine/src/lan.js`, say): it chooses interfaces,
+  opens the multicast socket, sends and parses ANNOUNCE and QUERY, and
+  binds the receiver's TCP listener **only on the addresses it beacons
+  from**, never on `0.0.0.0`. A listener on every address would answer
+  on a public interface too.
+- **One candidate pipeline for both paths.** `acceptOnce` and
+  `connectOnce` handle a Hyperswarm `'connection'`. A LAN connection has
+  to enter the same handler, with the same handshake deadline,
+  `AttemptCap`, backoff, `declineLate`, and pairing, so that the cap is
+  shared by construction rather than by care. Two parts are UDX-specific
+  today and need a TCP counterpart or an explicit skip:
+  `watchForAnswer`, which reads `rawStream.packetsReceived`, and
+  `connectionStats`.
+- **The same peer over two paths.** With internet on one LAN, a sender
+  can reach the receiver both through the beacon and through the DHT.
+  `samePeer` recognizes the paired peer's second connection by its public
+  key. If the LAN Noise session uses the drop's announce keypair, the
+  second connection is recognized whichever path it took, and the sender
+  is not told `ERR_DROP_TAKEN` by its own peer. That reuse adds no
+  linkage, since the keypair lasts only for the drop. A test makes both
+  paths connect on purpose. This is why secret-stream is proposed over
+  plain TCP; the other reason is THREAT-MODEL §3.3, which says the
+  transport is Noise-encrypted underneath the sealed channel, and would
+  otherwise need a LAN exception.
+- **Showing the code when either path is ready.** The receiver shows its
+  code only after the DHT announce has flushed (`onAnnounced`). Measured
+  on 2026-12-07, with `ADHAL_BOOTSTRAP` pointing at a closed port on
+  127.0.0.1: `announced` at 12.2 s, the code with it, and
+  `ERR_NO_PEER` at the 20 s join timeout, which counts from the start. So
+  offline, the code appears 12 s late, and an `announced` line claims an
+  announce that reached no node. With LAN discovery the code appears as
+  soon as the first beacon is sent or the announce flushes, whichever is
+  first, and a line says which paths are up. A real loss of network, with
+  no route rather than a closed local port, may behave differently
+  (**to verify**).
+- **The CLIs.** `--no-lan` on both. The `not-anonymous` warning names
+  the LAN as well as the DHT. `--json` reports which path paired, as an
+  additive field ([`CLI-CONTRACT.md`](CLI-CONTRACT.md) to be updated),
+  and trial lines get the same.
+
+## 6. Gates
+
+The LAN path is not part of what a release claims until each of these
+holds and a test shows it. A planted bug that breaks the property fails
+the test, as with the relay's gates (THREAT-MODEL §8).
+
+1. **The beacon carries only its fields.** Every datagram the CLIs send
+   in a drop is ANNOUNCE or QUERY, its tag is the nameplate's, and no
+   byte sequence of the secret, the code, the topic, a hostname, or the
+   announce key appears in any of them. Two drops from one machine send
+   beacons with no field in common but the constants.
+2. **One attempt cap.** A guesser on the LAN, with the nameplate and a
+   wrong secret, is counted exactly as on the DHT
+   (`candidate-dropped`, `counted: true`), and failures over the two
+   paths together reach the one cap of 100.
+3. **The sender trusts no beacon.** A beacon whose source is off the interface's
+   subnet is not dialed. A flood of ANNOUNCEs with the right tag from
+   many ports opens at most 4 dials at once and 16 in the drop, and a
+   planted bug that ignores either cap fails the test.
+4. **Off means off.** With `--no-lan`, a test that listens on the group
+   sees no packet, and the process has no LAN listener.
+5. **Neither path ends the other.** With an unreachable bootstrap, a drop
+   on the LAN completes, and the code is shown without the DHT's delay.
+   With multicast unavailable, a drop on a testnet DHT completes.
+6. **Two paths, one peer.** A sender that connects over both the LAN and
+   the DHT completes its drop, with no `ERR_DROP_TAKEN` to itself and
+   nothing counted against the cap.
+
+Whether multicast works on loopback on CI's Linux and macOS runners, so
+that these can run there, is **to verify**. If it does not, the gates
+that need it run in `pnpm test` locally and are named as such.
+
+## 7. Real-network trials, and what passes
+
+Each with `tools/cli-trials.js`, its ENVIRONMENT.md recording the
+network as it is found, not as assumed
+([`TESTING.md`](TESTING.md)). Pairs and counts are to be confirmed when
+each run is planned.
+
+- **T1, no internet.** macOS and Linux on one LAN with the uplink
+  removed, 20 drops each way. Passes with every drop paired over the
+  LAN, and any failure traced to a cause on the network path. Also a
+  few drops with the two machines joined by one cable and no DHCP
+  server, to see whether both get IPv4 link-local addresses. If they do
+  not, that is the need that would bring IPv6 into v1 (§8).
+- **T2, internet up, one LAN.** As T1, with the uplink. Passes with the
+  LAN path pairing in most drops and no drop failing that a DHT-only
+  drop would have completed. Its connect times go against 2026-10-18's
+  DHT-only median of 3.0 s, which is the measure of the second goal (§1).
+- **T3, isolated LAN.** The 2026-10-19 guest and main Wi-Fi pair, with
+  `--relay`. Passes with no regression: the relay still connects it, and
+  the LAN path neither helps nor delays.
+- **T4, off.** T2's pair with `--no-lan` on both ends and a packet
+  capture on each: no packet to the group.
+
+## 8. Open questions
+
+- **macOS's Local Network privacy prompt.** Recent macOS asks before an
+  app reaches the local network. Whether it applies to a Node CLI run
+  from a terminal, and which process the prompt names, is **to verify**,
+  on the Mac used for trials. If it does, the first drop may stall on a
+  dialog, and the CLI should say so.
+- **Which interfaces.** Every up, non-loopback interface with a private
+  IPv4 address is the starting point. A VPN's tunnel interface may carry
+  a private address onto a network that is not local. Whether to skip
+  point-to-point and tunnel interfaces is to decide, and to test with the
+  VPN setups the relay trials used.
+- **IPv6: not in v1 unless T1 or T2 shows a need** (decided
+  2026-12-07). Almost every LAN, a phone hotspot with no uplink
+  included, hands out IPv4 addresses, so IPv4 reaches the cases §1 is
+  for. IPv6 would add a second socket per interface and link-local
+  addresses that need a scope (`fe80::…%en0`), and double the
+  interfaces to test. The case it would add is a network with no DHCP
+  server, such as two machines joined by one cable: IPv6 link-local
+  addresses are always there, while IPv4 link-local (169.254.0.0/16)
+  depends on the OS's configuration (**to verify** on the Linux used for
+  trials). T1 should include that case, so the data decides. Adding it
+  later changes no byte of the beacon (§4).
+- **The spoofed-source beacon.** On a LAN, UDP source addresses can be
+  forged, so a beacon can name another host on the subnet. Gate 3 bounds
+  how often the sender then dials, and the sender writes only Noise
+  handshake bytes to it. Whether that is enough, or whether the receiver
+  should answer a QUERY over TCP first, is to decide.
+- **Android and iOS.** Multicast on both is gated by platform rules (on
+  iOS, reportedly an entitlement). Out of scope until those platforms
+  (plan §3), and the beacon format should not need to change for them.
+- **THREAT-MODEL.md.** Done (2026-12-07): its §9, "The LAN boundary",
+  says what the LAN path exposes and to whom, what an attacker on the
+  LAN can do, and the gates above in short.
