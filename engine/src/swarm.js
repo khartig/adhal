@@ -11,7 +11,7 @@ const { Initiator, Responder, assertHandshakeInputs, ERR_CONFIRMATION } = requir
 const { AttemptCap, sidReusedError, replyUnansweredError, ERR_SID_REUSED, ERR_REPLY_UNANSWERED } = require('./attempts')
 const { Channel } = require('./channel')
 const { TYPE_DECLINE, declineBody, ERR_DROP_TAKEN } = require('./message')
-const { startLanReceiver, startLanSender, isLan } = require('./lan')
+const { startLanReceiver, startLanSender, isLan, lanTransportOf } = require('./lan')
 
 // The readiness handshake, which is also v2's PAKE exchange. The receiver
 // writes HELLO once its connection is confirmed stable; three messages
@@ -1200,14 +1200,39 @@ function addressKind (host) {
 // the peer this side closed to keep this one (keepHeldConnections).
 // Nor is `punchWaitMs`: how long this connection was held back while this
 // side's own dial to the peer was still punching (waitForOwnPunch).
+//
+// `lan` is whether the connection came over the LAN path (./lan.js). A LAN
+// connection is TCP, which has no counters like UDX's: it reports its
+// address kind and its bytes, and null for the rest.
 /**
  * @param {any} socket
- * @returns {{ relayed: boolean | null, remoteKind: string | null, rttMs: number, mtu: number, retransmits: number, rtoCount: number, fastRecoveries: number, inflight: number, packetsSent: number, packetsReceived: number, bytesSent: number, bytesReceived: number, duplicatesRefused: number, punchWaitMs: number } | null}
+ * @returns {{ lan: boolean, relayed: boolean | null, remoteKind: string | null, rttMs: number | null, mtu: number | null, retransmits: number | null, rtoCount: number | null, fastRecoveries: number | null, inflight: number | null, packetsSent: number | null, packetsReceived: number | null, bytesSent: number, bytesReceived: number, duplicatesRefused: number, punchWaitMs: number } | null}
  */
 function connectionStats (socket) {
+  const lan = lanTransportOf(socket)
+  if (lan) {
+    return {
+      lan: true,
+      relayed: false,
+      remoteKind: addressKind(lan.remoteAddress),
+      rttMs: null,
+      mtu: null,
+      retransmits: null,
+      rtoCount: null,
+      fastRecoveries: null,
+      inflight: null,
+      packetsSent: null,
+      packetsReceived: null,
+      bytesSent: lan.bytesSent,
+      bytesReceived: lan.bytesReceived,
+      duplicatesRefused: 0,
+      punchWaitMs: 0
+    }
+  }
   const raw = socket && socket.rawStream
   if (!raw || typeof raw.packetsReceived !== 'number') return null
   return {
+    lan: false,
     // Whether it ended going through a relay (isRelayed). When it did,
     // remoteKind is the relay's address kind, not the peer's.
     relayed: isRelayed(socket),

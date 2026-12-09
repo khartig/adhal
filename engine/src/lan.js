@@ -173,6 +173,27 @@ function onSubnet (address, iface) {
   return ((a & mask) >>> 0) === ((b & mask) >>> 0)
 }
 
+/**
+ * The sender's whole decision about one datagram, before any cap: the
+ * endpoint to dial and the interface to dial it from, or null. It must be
+ * an ANNOUNCE with our tag, and its UDP source must be on the subnet of
+ * one of our interfaces: a beacon names a port, never an address. The
+ * socket handler in startLanSender calls this and nothing else to decide,
+ * so testing it tests what the handler does.
+ * @param {Buffer} msg
+ * @param {{ address: string }} rinfo
+ * @param {Buffer} tag
+ * @param {LanInterface[]} interfaces
+ * @returns {{ address: string, port: number, iface: LanInterface } | null}
+ */
+function beaconEndpoint (msg, rinfo, tag, interfaces) {
+  const beacon = parseBeacon(msg)
+  if (!beacon || beacon.type !== 'announce' || !beacon.tag.equals(tag)) return null
+  const iface = interfaces.find((i) => onSubnet(rinfo.address, i))
+  if (!iface) return null
+  return { address: rinfo.address, port: beacon.port, iface }
+}
+
 /** @param {string} address */
 function isLanAddress (address) {
   const n = ipv4ToInt(address)
@@ -313,6 +334,9 @@ function secure (isInitiator, tcp, keyPair, onOpen, onEnd, live) {
   }, LAN_NOISE_TIMEOUT_MS))
   stream.once('open', () => {
     clearTimeout(timer)
+    // Kept now: a net.Socket forgets its remote address once it closes,
+    // and connectionStats is read after the drop ends.
+    lanRemotes.set(stream, tcp.remoteAddress || null)
     onOpen(stream)
   })
   stream.once('close', end)
@@ -321,6 +345,26 @@ function secure (isInitiator, tcp, keyPair, onOpen, onEnd, live) {
 
 /** @type {WeakSet<object>} */
 const lanSockets = new WeakSet()
+/** @type {WeakMap<object, string | null>} LAN stream -> the peer's address, as it opened */
+const lanRemotes = new WeakMap()
+
+/**
+ * What a LAN connection's transport can report, for connectionStats in
+ * ./swarm.js: the kind of the peer's address and the bytes on the wire.
+ * TCP keeps no counters like UDX's, so the rest is null. Safe after the
+ * connection has closed.
+ * @param {any} socket
+ * @returns {{ remoteAddress: string | null, bytesSent: number, bytesReceived: number } | null}
+ */
+function lanTransportOf (socket) {
+  if (!isLan(socket)) return null
+  const tcp = socket.rawStream
+  return {
+    remoteAddress: lanRemotes.get(socket) ?? null,
+    bytesSent: tcp && typeof tcp.bytesWritten === 'number' ? tcp.bytesWritten : 0,
+    bytesReceived: tcp && typeof tcp.bytesRead === 'number' ? tcp.bytesRead : 0
+  }
+}
 
 /**
  * Whether `socket` came over the LAN path (a connection this module made).
@@ -528,12 +572,9 @@ async function startLanSender ({ keyPair, nameplate, onConnection, onDialsCapped
   /** @param {Buffer} msg @param {import('node:dgram').RemoteInfo} rinfo */
   const onMessage = (msg, rinfo) => {
     if (closed) return
-    const beacon = parseBeacon(msg)
-    if (!beacon || beacon.type !== 'announce' || !beacon.tag.equals(tag)) return
-    // Only the beacon's source, and only on our own subnet: a beacon names
-    // a port, never an address.
-    const leg = legs.find((l) => onSubnet(rinfo.address, l.iface))
-    if (!leg) return
+    // Only the beacon's source, and only on our own subnet (beaconEndpoint).
+    const target = beaconEndpoint(msg, rinfo, tag, legs.map((l) => l.iface))
+    if (!target) return
     if (dials >= maxDials) {
       if (!cappedSaid) {
         cappedSaid = true
@@ -541,14 +582,14 @@ async function startLanSender ({ keyPair, nameplate, onConnection, onDialsCapped
       }
       return
     }
-    const endpoint = `${rinfo.address}:${beacon.port}`
+    const endpoint = `${target.address}:${target.port}`
     // At the open-dial cap, or already dialing this one: the next beacon,
     // a second from now, is the retry.
     if (open >= maxOpenDials || busy.has(endpoint)) return
     dials++
     open++
     busy.add(endpoint)
-    const tcp = net.connect({ host: rinfo.address, port: beacon.port, localAddress: leg.iface.address })
+    const tcp = net.connect({ host: target.address, port: target.port, localAddress: target.iface.address })
     tcp.on('error', () => {})
     secure(true, tcp, keyPair, (stream) => {
       if (closed && !stream.destroyed) {
@@ -603,7 +644,9 @@ module.exports = {
   parseBeacon,
   lanInterfaces,
   onSubnet,
+  beaconEndpoint,
   isLan,
+  lanTransportOf,
   startLanReceiver,
   startLanSender
 }
