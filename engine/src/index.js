@@ -16,5 +16,6 @@ module.exports = {
   ...require('./handshake'),
   ...require('./swarm'),
   ...require('./relay-key'),
-  ...require('./stream-handshake')
+  ...require('./stream-handshake'),
+  ...require('./lan')
 }

@@ -11,6 +11,7 @@ const { Initiator, Responder, assertHandshakeInputs, ERR_CONFIRMATION } = requir
 const { AttemptCap, sidReusedError, replyUnansweredError, ERR_SID_REUSED, ERR_REPLY_UNANSWERED } = require('./attempts')
 const { Channel } = require('./channel')
 const { TYPE_DECLINE, declineBody, ERR_DROP_TAKEN } = require('./message')
+const { startLanReceiver, startLanSender, isLan } = require('./lan')
 
 // The readiness handshake, which is also v2's PAKE exchange. The receiver
 // writes HELLO once its connection is confirmed stable; three messages
@@ -251,6 +252,17 @@ function createSwarm (options = {}) {
   // candidate rather than treating it as fatal.
   swarm.on('connection', (socket) => { socket.on('error', () => {}) })
 
+  // The LAN path's sockets and listeners close with the swarm, since the
+  // CLIs end a drop by destroying it (see onSwarmDestroy).
+  const closers = new Set()
+  swarmClosers.set(swarm, closers)
+  const destroy = swarm.destroy.bind(swarm)
+  swarm.destroy = (/** @type {any[]} */ ...args) => {
+    for (const fn of closers) { try { fn() } catch {} }
+    closers.clear()
+    return destroy(...args)
+  }
+
   keepHeldConnections(swarm)
   watchRefusedPunches(swarm)
   watchPeerRelays(swarm, { refuse: refusePeerRelay })
@@ -259,6 +271,55 @@ function createSwarm (options = {}) {
   watchRelayDials(swarm)
   if (relayThrough) relayAttemptCounts.set(swarm, relayAttempts)
   return swarm
+}
+
+/** @type {WeakMap<object, Set<() => void>>} */
+const swarmClosers = new WeakMap()
+
+// How long ending a drop waits for its swarm to unannounce, before it
+// stops waiting and destroys the swarm without unannouncing.
+const DESTROY_GRACE_MS = 2000
+
+/**
+ * Destroys `swarm`, unannouncing its topics first as a plain destroy does,
+ * but waits at most `graceMs` for that. Unannouncing goes through the DHT,
+ * so with no DHT to reach, which is the drop LAN discovery makes possible,
+ * a plain destroy waits out hyperdht's own timeouts: measured on
+ * 2026-12-08 at about 6 s after a completed drop, before the process could
+ * exit. Past the grace it destroys with `force`, which skips the
+ * unannounce. The records it leaves expire on the DHT nodes on their own.
+ * @param {any} swarm
+ * @param {{ graceMs?: number }} [options]
+ * @returns {Promise<void>}
+ */
+async function destroySwarm (swarm, { graceMs = DESTROY_GRACE_MS } = {}) {
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer
+  const grace = new Promise((resolve) => { timer = setTimeout(() => resolve('grace'), graceMs) })
+  const plain = Promise.resolve(swarm.destroy()).then(() => 'done', () => 'done')
+  const first = await Promise.race([plain, grace])
+  clearTimeout(timer)
+  if (first === 'grace') await swarm.destroy({ force: true }).catch(() => {})
+}
+
+/**
+ * Runs `fn` when `swarm` is destroyed, if createSwarm made it. Returns the
+ * function that unregisters it.
+ * @param {any} swarm
+ * @param {() => void} fn
+ * @returns {() => void}
+ */
+function onSwarmDestroy (swarm, fn) {
+  const closers = swarmClosers.get(swarm)
+  if (!closers) return () => {}
+  closers.add(fn)
+  return () => { closers.delete(fn) }
+}
+
+/** @param {any} peerInfo @returns {string | null} */
+function peerKeyOf (peerInfo) {
+  const k = peerInfo && peerInfo.publicKey
+  return k && Buffer.isBuffer(k) ? k.toString('hex') : null
 }
 
 // USING A RELAY (--relay=<key>), AND ONLY WHEN THE PUNCH HAS FAILED.
@@ -1196,9 +1257,11 @@ function connectionStats (socket) {
  *   unansweredTimeout?: number,
  *   caps?: string[],
  *   signal?: AbortSignal,
- *   onAnnounced?: () => void,
+ *   onAnnounced?: (info: { path: 'dht' | 'lan' }) => void,
  *   onCandidate?: (peerInfo: any) => void,
  *   attemptCap?: InstanceType<typeof AttemptCap>,
+ *   lan?: boolean | import('./lan').LanOptions,
+ *   onLanUnavailable?: (err: Error) => void,
  *   onCandidateDropped?: (peerInfo: any, reason: string, code: string | undefined, counted: boolean) => void,
  *   onDropTaken?: (peerInfo: any) => void,
  *   onHolepunchRefused?: (refused: number) => void,
@@ -1231,6 +1294,13 @@ function connectionStats (socket) {
  *   either, for the same reason. With a relay, Hyperswarm retries that
  *   peer through it; without one, the timeout error says a relay could
  *   connect the pair, and carries the count as `holepunchFailed`.
+ *   `lan` turns on LAN discovery (./lan.js, docs/LAN-DISCOVERY.md) in
+ *   parallel with the DHT: true for the defaults, or options for tests.
+ *   Off unless asked for: the CLIs turn it on unless --no-lan.
+ *   `onAnnounced` then fires on whichever path is ready first, with that
+ *   path, and a DHT that cannot be reached does not end the drop while
+ *   the LAN path is up. `onLanUnavailable` hears why the LAN path could
+ *   not start; the drop goes on over the DHT.
  * @returns {Promise<{
  *   socket: any, peerInfo: any, pending: Buffer | null,
  *   sendKey: Buffer, receiveKey: Buffer, caps: string[],
@@ -1241,7 +1311,7 @@ function connectionStats (socket) {
  *   receiveFile, which seals every frame under them. `stopAnswering`
  *   stops telling late candidates the drop is taken.
  */
-function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refreshInterval = REFRESH_INTERVAL, handshakeTimeout = HANDSHAKE_TIMEOUT_MS, unansweredTimeout = UNANSWERED_CONNECTION_MS, attemptCap = new AttemptCap(), caps, signal, onAnnounced, onCandidate, onCandidateDropped, onDropTaken, onHolepunchRefused, onHolepunchFailed }) {
+function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refreshInterval = REFRESH_INTERVAL, handshakeTimeout = HANDSHAKE_TIMEOUT_MS, unansweredTimeout = UNANSWERED_CONNECTION_MS, attemptCap = new AttemptCap(), caps, signal, lan = false, onAnnounced, onCandidate, onCandidateDropped, onDropTaken, onHolepunchRefused, onHolepunchFailed, onLanUnavailable }) {
   // Validated up front rather than per connection, and required rather
   // than defaulted. A missing secret can only mean a caller that was not
   // updated for v2, and the failure mode of quietly carrying on without
@@ -1300,9 +1370,39 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
       }
     }
 
+    // The LAN path (./lan.js), when `lan` is on. `lanUp` once its first
+    // beacon is out; `lanDown` once it has failed to start. The two errors
+    // are kept because a drop fails on them only when both paths have
+    // (LAN-DISCOVERY.md section 3, "Neither path can end the other").
+    /** @type {{ stopBeacons: () => void, close: () => void, destroyAll: () => void } | null} */
+    let lanSide = null
+    let lanClosed = false
+    let lanUp = false
+    let lanDown = !lan
+    /** @type {Error | null} */
+    let dhtError = null
+    let announced = false
+    const closeLan = () => {
+      lanClosed = true
+      if (lanSide) lanSide.close()
+    }
+    // Destroying the swarm ends the drop, and every LAN connection with
+    // it, the paired one included: Hyperswarm does the same for its own.
+    const destroyLan = () => {
+      lanClosed = true
+      if (lanSide) lanSide.destroyAll()
+    }
+    /** @param {'dht' | 'lan'} path */
+    const announce = (path) => {
+      if (settled || announced) return
+      announced = true
+      if (onAnnounced) onAnnounced({ path })
+    }
+
     const stopListening = () => {
       listening = false
       swarm.removeListener('connection', onConnection)
+      closeLan()
     }
 
     const finish = () => {
@@ -1311,6 +1411,9 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
       if (stopRefreshing) stopRefreshing()
       stopWatching()
       if (signal) signal.removeEventListener('abort', onAbort)
+      // Paired, or ended: no more beacons. The listener stays until
+      // stopListening, so a late sender is still told the drop is taken.
+      if (lanSide) lanSide.stopBeacons()
     }
 
     // Waiting for a peer is the likeliest moment for a human to give up --
@@ -1339,7 +1442,12 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
 
     function onConnection (socket, peerInfo) {
       if (!listening) return
-      if (paired && samePeer(peerInfo, paired)) return
+      if (paired && samePeer(peerInfo, paired)) {
+        // Hyperswarm deduplicates its own connections; a LAN one from the
+        // paired peer is ours to close.
+        if (isLan(socket)) socket.destroy()
+        return
+      }
       candidates++
       if (isRelayed(socket)) relayedCandidates++
       if (!paired && onCandidate) onCandidate(peerInfo)
@@ -1470,6 +1578,17 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
         if (!confirmed) return // still arriving; wait for the rest
 
         detach()
+        if (paired && samePeer(peerInfo, paired)) {
+          // The peer we paired with, over its other path (LAN and DHT both,
+          // LAN-DISCOVERY.md section 5). Closed without CONFIRM, so it
+          // cannot pair on this socket while we listen on the other, and
+          // without DECLINE, since it is not another peer. Not counted: it
+          // proved the secret. The sender releases what it reserved here
+          // once its own other run confirms (connectOnce, `deferred`).
+          socket.on('error', () => {})
+          socket.destroy()
+          return
+        }
         if (paired) {
           // CONFIRM first: the late sender cannot read a sealed frame until
           // its own handshake has completed.
@@ -1558,17 +1677,42 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
     stopRefreshing = keepRefreshing(discovery, () => settled, refreshInterval)
 
     discovery.flushed().then(
-      () => {
-        if (settled) return
-        if (onAnnounced) onAnnounced()
-      },
+      () => announce('dht'),
       (err) => {
-        if (settled) return
+        dhtError = err
+        if (settled || !lanDown) return
         finish()
         stopListening()
         reject(err)
       }
     )
+
+    if (lan) {
+      onSwarmDestroy(swarm, destroyLan)
+      startLanReceiver({
+        ...(typeof lan === 'object' ? lan : {}),
+        keyPair: swarm.keyPair,
+        nameplate,
+        onConnection
+      }).then(
+        (side) => {
+          if (lanClosed) { side.destroyAll(); return }
+          lanSide = side
+          lanUp = true
+          if (settled) side.stopBeacons()
+          announce('lan')
+        },
+        (err) => {
+          lanDown = true
+          if (onLanUnavailable && !settled) onLanUnavailable(err)
+          if (dhtError && !settled) {
+            finish()
+            stopListening()
+            reject(dhtError)
+          }
+        }
+      )
+    }
   })
 }
 
@@ -1592,9 +1736,14 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
  *   onCandidateDropped?: (peerInfo: any, reason: string, code: string | undefined, counted: boolean) => void,
  *   onDropTaken?: (peerInfo: any) => void,
  *   onHolepunchRefused?: (refused: number) => void,
- *   onHolepunchFailed?: (failed: number) => void
+ *   onHolepunchFailed?: (failed: number) => void,
+ *   lan?: boolean | import('./lan').LanOptions,
+ *   onLanUnavailable?: (err: Error) => void,
+ *   onLanDialsCapped?: (dials: number) => void
  * }} options not optional, because `secret` and `nameplate` are not
- *   `unansweredTimeout` is as for acceptOnce.
+ *   `unansweredTimeout` is as for acceptOnce. So are `lan` and
+ *   `onLanUnavailable`; `onLanDialsCapped` hears, once, that the LAN
+ *   path has made all the dials it may (MAX_LAN_DIALS in ./lan.js).
  *   `attemptCap` is where the SENDER's extra duty lives: as well as
  *   counting failed confirmations it remembers the sid values it has seen
  *   for this nameplate, and treats a repeat as a failed attempt. That is
@@ -1612,7 +1761,7 @@ function acceptOnce (swarm, topic, { secret, nameplate, timeout = 30000, refresh
  *   `stopAnswering` are as for acceptOnce: a sender that has paired tells
  *   a second receiver the drop is taken.
  */
-function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refreshInterval = REFRESH_INTERVAL, handshakeTimeout = HANDSHAKE_TIMEOUT_MS, unansweredTimeout = UNANSWERED_CONNECTION_MS, attemptCap = new AttemptCap(), signal, onCandidate, onCandidateDropped, onDropTaken, onHolepunchRefused, onHolepunchFailed }) {
+function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refreshInterval = REFRESH_INTERVAL, handshakeTimeout = HANDSHAKE_TIMEOUT_MS, unansweredTimeout = UNANSWERED_CONNECTION_MS, attemptCap = new AttemptCap(), signal, lan = false, onCandidate, onCandidateDropped, onDropTaken, onHolepunchRefused, onHolepunchFailed, onLanUnavailable, onLanDialsCapped }) {
   // See acceptOnce: required rather than defaulted, and validated up
   // front, because carrying on without a secret would silently hand a file
   // to whoever answered.
@@ -1663,9 +1812,73 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
       }
     }
 
+    // The LAN path (./lan.js), when `lan` is on. The sender stops dialing
+    // once it has paired, or the drop has ended.
+    /** @type {{ close: () => void, destroyAll: () => void } | null} */
+    let lanSide = null
+    let lanClosed = false
+    const closeLan = () => {
+      lanClosed = true
+      if (lanSide) lanSide.close()
+    }
+    // Destroying the swarm ends the drop, and every LAN connection with
+    // it, the paired one included: Hyperswarm does the same for its own.
+    const destroyLan = () => {
+      lanClosed = true
+      if (lanSide) lanSide.destroyAll()
+    }
+
+    // ONE PEER OVER TWO PATHS, AND THE ATTEMPT CAP (LAN-DISCOVERY.md
+    // section 5, gate 6). A receiver reached over both the LAN and the DHT
+    // runs a handshake on each, pairs on the first REPLY that verifies, and
+    // closes the other without answering it (acceptOnce). That close would
+    // count here as ERR_REPLY_UNANSWERED, and it is not a guess: the key
+    // behind it is about to prove the secret on the other run.
+    //
+    // So an unanswered REPLY from a key with another run still under way
+    // is held, not settled: released if a run from that key confirms,
+    // counted if the key's last run fails. Held, its reservation still
+    // fills the cap (AttemptCap.charge), so a guesser who keeps one run
+    // open to hold back its other guesses' counts gets no more than the
+    // cap's worth of guesses. A run from a key that has already confirmed
+    // is released at once. Noise authenticates the key, so one key is one
+    // party, whichever path it came by.
+    /** @type {Map<string, number>} key -> runs under way */
+    const runsByKey = new Map()
+    /** @type {Map<string, { peerInfo: any, err: Error }[]>} key -> held reservations */
+    const deferred = new Map()
+    /** @type {Set<string>} keys that have confirmed */
+    const confirmedKeys = new Set()
+    /** @param {string | null} key */
+    const runStarted = (key) => { if (key) runsByKey.set(key, (runsByKey.get(key) || 0) + 1) }
+    /** @param {string | null} key @param {boolean} ok @returns {boolean} burned */
+    const runEnded = (key, ok) => {
+      if (!key) return false
+      const left = (runsByKey.get(key) || 1) - 1
+      if (left > 0) runsByKey.set(key, left)
+      else runsByKey.delete(key)
+      if (ok) confirmedKeys.add(key)
+      const held = deferred.get(key)
+      if (!held || (!ok && left > 0)) return false
+      deferred.delete(key)
+      let burned = false
+      for (const h of held) {
+        if (attemptCap.settle(ok)) burned = true
+        if (!ok && onCandidateDropped) onCandidateDropped(h.peerInfo, h.err.message, ERR_REPLY_UNANSWERED, true)
+      }
+      return burned
+    }
+    const burn = () => {
+      stopListening()
+      if (paired) return // the transfer under way is not ours to end
+      finish()
+      reject(attemptCap.error())
+    }
+
     const stopListening = () => {
       listening = false
       swarm.removeListener('connection', onConnection)
+      closeLan()
     }
 
     const finish = () => {
@@ -1674,6 +1887,7 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
       if (stopRefreshing) stopRefreshing()
       stopWatching()
       if (signal) signal.removeEventListener('abort', onAbort)
+      closeLan()
     }
 
     // See acceptOnce's onAbort: removes our listener and our timer, never
@@ -1699,7 +1913,19 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
     // die before confirming, and that must not hang the drop forever.
     function onConnection (socket, peerInfo) {
       if (!listening) return
-      if (paired && samePeer(peerInfo, paired)) return
+      if (paired && samePeer(peerInfo, paired)) {
+        if (isLan(socket)) socket.destroy()
+        return
+      }
+      const key = peerKeyOf(peerInfo)
+      runStarted(key)
+      let ran = true
+      // Exactly once per run, whichever way it ends.
+      const endRun = (/** @type {boolean} */ ok) => {
+        if (!ran) return false
+        ran = false
+        return runEnded(key, ok)
+      }
       candidates++
       if (isRelayed(socket)) relayedCandidates++
       if (!paired && onCandidate) onCandidate(peerInfo)
@@ -1760,16 +1986,36 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
         // (PROTOCOL.md section 12.5, step 4). Its reservation is settled as
         // a failure, under its own code so the log says it was counted.
         let burned = false
+        // `released`: not counted, because this key has proved the secret
+        // on another run. `held`: not settled yet, and reported when it is
+        // (runEnded), so a log has one line for it, saying how it ended.
+        let released = false
+        let held = false
         if (charged) {
           charged = false
-          if (!(err && err.code === ERR_CONFIRMATION)) err = replyUnansweredError(err)
-          burned = attemptCap.settle(false)
+          if (!(err && err.code === ERR_CONFIRMATION)) {
+            err = replyUnansweredError(err)
+            if (key && confirmedKeys.has(key)) {
+              attemptCap.settle(true)
+              released = true
+            } else if (key && (runsByKey.get(key) || 0) > 1) {
+              // Another run from this key is under way; see `deferred`.
+              const list = deferred.get(key) || []
+              list.push({ peerInfo, err })
+              deferred.set(key, list)
+              held = true
+            } else {
+              burned = attemptCap.settle(false)
+            }
+          } else {
+            burned = attemptCap.settle(false)
+          }
         } else if (err && (err.code === ERR_CONFIRMATION || err.code === ERR_SID_REUSED)) {
           // A reused sid is caught before REPLY. So is a wrong CONFIRM that
           // arrived coalesced with HELLO while REPLY waited on the backoff.
           burned = attemptCap.fail()
         }
-        const counted = Boolean(err && (err.code === ERR_CONFIRMATION || err.code === ERR_SID_REUSED || err.code === ERR_REPLY_UNANSWERED))
+        const counted = !released && !held && Boolean(err && (err.code === ERR_CONFIRMATION || err.code === ERR_SID_REUSED || err.code === ERR_REPLY_UNANSWERED))
         detach()
         // detach() just removed the only 'error' listener, and destroy()
         // on a NoiseSecretStream can emit one asynchronously -- "connection
@@ -1788,7 +2034,7 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
         socket.destroy()
         // After pairing, only a counted failure is worth a line: dead punches
         // mid-transfer would only interleave with the progress bar.
-        if (onCandidateDropped && (!paired || counted)) {
+        if (onCandidateDropped && !held && (!paired || counted)) {
           onCandidateDropped(
             peerInfo,
             err ? err.message : 'closed before confirming',
@@ -1796,13 +2042,11 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
             counted
           )
         }
+        // This run is over: the key's held reservations are counted now,
+        // and reported, if it was the key's last.
+        if (endRun(false)) burned = true
 
-        if (burned) {
-          stopListening()
-          if (paired) return // the transfer under way is not ours to end
-          finish()
-          reject(attemptCap.error())
-        }
+        if (burned) burn()
       }
 
       // Reserves an attempt, then writes REPLY. With no room in the cap the
@@ -1898,6 +2142,8 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
           charged = false
           attemptCap.settle(true)
         }
+        // Releases anything held for this key: it has proved the secret.
+        endRun(true)
         detach()
         if (paired) {
           declineLate(socket, confirmed, null)
@@ -1970,10 +2216,27 @@ function connectOnce (swarm, topic, { secret, nameplate, timeout = 30000, refres
 
     const discovery = swarm.join(topic)
     stopRefreshing = keepRefreshing(discovery, () => settled, refreshInterval)
+
+    if (lan) {
+      onSwarmDestroy(swarm, destroyLan)
+      startLanSender({
+        ...(typeof lan === 'object' ? lan : {}),
+        keyPair: swarm.keyPair,
+        nameplate,
+        onConnection,
+        onDialsCapped: (dials) => { if (onLanDialsCapped && !settled) onLanDialsCapped(dials) }
+      }).then(
+        (side) => {
+          if (lanClosed) { side.destroyAll(); return }
+          lanSide = side
+        },
+        (err) => { if (onLanUnavailable && !settled) onLanUnavailable(err) }
+      )
+    }
   })
 }
 
 // timeoutMessage is exported for tests: asserting both of its branches
 // end to end would mean racing a real peer against a real timeout, which
 // is exactly the kind of timing-dependent test that fails only under load.
-module.exports = { createSwarm, refusePeerRelays, onPeerRelayRefused, peerRelayOffersOf, isRelayed, relayOf, relayAttemptsOf, onRelayCapReached, relayCapReached, MAX_RELAY_ATTEMPTS, onFailedPunch, acceptOnce, connectOnce, connectionStats, addressKind, timeoutMessage, timeoutError, HOLEPUNCH_REFUSED, HANDSHAKE_TIMEOUT_MS, UNANSWERED_CONNECTION_MS }
+module.exports = { isLan, createSwarm, destroySwarm, DESTROY_GRACE_MS, refusePeerRelays, onPeerRelayRefused, peerRelayOffersOf, isRelayed, relayOf, relayAttemptsOf, onRelayCapReached, relayCapReached, MAX_RELAY_ATTEMPTS, onFailedPunch, acceptOnce, connectOnce, connectionStats, addressKind, timeoutMessage, timeoutError, HOLEPUNCH_REFUSED, HANDSHAKE_TIMEOUT_MS, UNANSWERED_CONNECTION_MS }

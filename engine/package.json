@@ -32,6 +32,7 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@hyperswarm/secret-stream": "6.9.2",
     "@noble/curves": "2.4.0",
     "@noble/hashes": "2.4.0",
     "b4a": "1.9.0",

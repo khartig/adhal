@@ -201,6 +201,9 @@ importers:
 
   engine:
     dependencies:
+      '@hyperswarm/secret-stream':
+        specifier: 6.9.2
+        version: 6.9.2(bare-events@2.9.2)(bare-url@2.5.4)
       '@noble/curves':
         specifier: 2.4.0
         version: 2.4.0
