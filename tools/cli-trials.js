@@ -351,6 +351,8 @@ function readRun ({ events, status, killed }, { independentSha256 = null } = {})
  */
 function pathInfo (p) {
   if (!p) return ''
+  // Over the LAN path (docs/LAN-DISCOVERY.md): TCP, with no UDX counters.
+  if (p.lan) return ` path=lan(${p.remoteKind ?? '?'})`
   return ` path=${p.relayed ? 'relayed' : p.remoteKind ?? '?'} rtt=${p.rttMs}ms retx=${p.retransmits} rto=${p.rtoCount}` +
     (p.inflight ? ` inflight=${p.inflight}` : '') +
     (p.duplicatesRefused ? ` dup=${p.duplicatesRefused}` : '') +
@@ -449,6 +451,9 @@ function summarise (results, { role, seed }) {
     unacknowledged: results.filter((r) => r.acknowledged === false).map((r) => r.trial),
     holepunchRefused: results.filter((r) => r.holepunchRefused).map((r) => r.trial),
     holepunchFailed: results.filter((r) => r.holepunchFailed).map((r) => r.trial),
+    // Trials that paired over the local network, by LAN discovery rather
+    // than the DHT: what LAN-DISCOVERY.md section 7's T1 and T2 are read by.
+    lan: results.filter((r) => r.path && r.path.lan === true).map((r) => r.trial),
     // Trials whose connection ended going through a relay. A relayed
     // success and a direct one are both `ok`; this is what tells them apart.
     relayed: results.filter((r) => r.path && r.path.relayed === true).map((r) => r.trial),
@@ -465,7 +470,7 @@ function summarise (results, { role, seed }) {
   // those are counted apart rather than as the peer's address kind.
   for (const r of counted) {
     if (!r.path) continue
-    const kind = r.path.relayed ? 'relayed' : r.path.remoteKind ?? '?'
+    const kind = r.path.lan ? 'lan' : r.path.relayed ? 'relayed' : r.path.remoteKind ?? '?'
     kinds.set(kind, (kinds.get(kind) || 0) + 1)
   }
 
@@ -480,7 +485,8 @@ function summarise (results, { role, seed }) {
   }
   if (kinds.size) {
     lines.push(`peer address: ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')}` +
-      (kinds.has('private') ? '  (private = same LAN, not a punch across the internet)' : ''))
+      (kinds.has('private') ? '  (private = same LAN, not a punch across the internet)' : '') +
+      (kinds.has('lan') ? '  (lan = paired by LAN discovery, no DHT)' : ''))
   }
   if (Object.keys(failures).length) {
     lines.push('failures:')
@@ -491,6 +497,9 @@ function summarise (results, { role, seed }) {
   }
   if (summary.holepunchFailed.length) {
     lines.push(`trial(s) ${summary.holepunchFailed.map((t) => t + 1).join(', ')}: hole punches were tried and failed, and nothing connected`)
+  }
+  if (summary.lan.length) {
+    lines.push(`lan: ${summary.lan.length} of the trials that paired went over the local network by LAN discovery (trial(s) ${summary.lan.map((t) => t + 1).join(', ')})`)
   }
   if (summary.relayed.length) {
     lines.push(`relayed: ${summary.relayed.length} of the trials that paired ended going through a relay (trial(s) ${summary.relayed.map((t) => t + 1).join(', ')})`)

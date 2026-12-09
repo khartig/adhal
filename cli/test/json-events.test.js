@@ -189,6 +189,7 @@ test('connection is the transport counters and an address kind, never an address
   }
   const { connection } = /** @type {any} */ (connectionField({ rawStream }))
   assert.deepEqual(connection, {
+    lan: false,
     // null: not a connection from createSwarm, so nothing watched its relay dials.
     relayed: null,
     remoteKind: 'public', rttMs: 48, mtu: 1200, retransmits: 3, rtoCount: 1, fastRecoveries: 2,

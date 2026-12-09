@@ -21,6 +21,7 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..')
 const RECEIVE = path.join(REPO_ROOT, 'cli', 'src', 'swarm-receive.js')
 const SEND = path.join(REPO_ROOT, 'cli', 'src', 'swarm-send.js')
 const NO_DHT = '[{"host":"127.0.0.1","port":9}]'
+const SOCKET_SPY = path.join(__dirname, '..', 'test-helpers', 'socket-spy-preload.js')
 
 let nextPort = 30000 + Math.floor(Math.random() * 2000)
 
@@ -47,9 +48,10 @@ test('--no-lan wins over ADHAL_LAN, and ADHAL_LAN over the default', () => {
 /**
  * Spawns a CLI with --json and resolves each event as it comes.
  * @param {string} script @param {string[]} args @param {NodeJS.ProcessEnv} env @param {string} [stdin]
+ * @param {string[]} [preload] node arguments before the script, such as --require
  */
-function cli (script, args, env, stdin) {
-  const child = spawn(process.execPath, [script, '--json', ...args], { env })
+function cli (script, args, env, stdin, preload = []) {
+  const child = spawn(process.execPath, [...preload, script, '--json', ...args], { env })
   /** @type {any[]} */
   const events = []
   /** @type {Array<(e: any) => boolean>} */
@@ -122,6 +124,8 @@ test('a drop through the CLIs with no DHT pairs over the LAN and says so', slow,
   }
   const done = tx.events.find((e) => e.event === 'done')
   assert.equal(done.sha256, sha256)
+  assert.equal(done.connection.lan, true)
+  assert.equal(done.connection.remoteKind, 'loopback')
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(out, 'source.bin'))).digest('hex'), sha256)
 })
 
@@ -151,18 +155,23 @@ function captureEverywhere (t, port) {
   })
 }
 
-test('gate 4: with --no-lan, a receiver sends no packet to the group, even with ADHAL_LAN set', slow, async (t) => {
+/** @param {string} file @returns {any[]} */
+const readLog = (file) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+
+test('gate 4: with --no-lan, neither CLI sends a packet to the group or opens a LAN socket, even with ADHAL_LAN set', slow, async (t) => {
   const port = nextPort++
   const seen = await captureEverywhere(t, port)
   const { out } = await workdir(t)
-  const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${port}`, ADHAL_JOIN_TIMEOUT: '3000' }
+  const sockets = path.join(out, '..', 'sockets.jsonl')
+  const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${port}`, ADHAL_JOIN_TIMEOUT: '3000', ADHAL_TEST_SOCKET_LOG: sockets }
   // The code on stdin for both: with no DHT and no LAN, the receiver
   // never announces, so it never shows a code of its own.
   const code = generateCode()
-  const rx = cli(RECEIVE, ['--yes', '--no-lan', '-', out], env, `${code}\n`)
+  const rx = cli(RECEIVE, ['--yes', '--no-lan', '-', out], env, `${code}\n`, ['--require', SOCKET_SPY])
   // A sender too: it would QUERY.
-  const tx = cli(SEND, ['--no-lan', '-', __filename], env, `${code}\n`)
+  const tx = cli(SEND, ['--no-lan', '-', __filename], env, `${code}\n`, ['--require', SOCKET_SPY])
   await Promise.all([rx.exited, tx.exited])
+  assert.deepEqual(readLog(sockets), [], 'no TCP listener, no UDP socket, no group joined')
   for (const side of [rx, tx]) {
     assert.equal(side.events.find((e) => e.event === 'start').lan, false)
     assert.equal(side.events.find((e) => e.event === 'warning' && e.kind === 'not-anonymous').message, NOT_ANONYMOUS)
@@ -176,10 +185,13 @@ test('gate 4: and the same drop without --no-lan does send them (the control)', 
   const port = nextPort++
   const seen = await captureEverywhere(t, port)
   const { out } = await workdir(t)
-  const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${port}`, ADHAL_JOIN_TIMEOUT: '3000' }
-  const rx = cli(RECEIVE, ['--yes', '--new', out], env)
+  const sockets = path.join(out, '..', 'sockets.jsonl')
+  const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${port}`, ADHAL_JOIN_TIMEOUT: '3000', ADHAL_TEST_SOCKET_LOG: sockets }
+  const rx = cli(RECEIVE, ['--yes', '--new', out], env, undefined, ['--require', SOCKET_SPY])
   const { code } = await rx.waitFor((e) => e.event === 'code')
   await rx.exited
+  const calls = readLog(sockets).map((e) => e.call)
+  assert.ok(calls.includes('listen') && calls.includes('bind') && calls.includes('addMembership'), `the spy sees LAN sockets when LAN is on (${calls.join(', ')})`)
   const tag = lanTag(splitCode(code).nameplate)
   assert.ok(seen.length > 0, 'the receiver beaconed')
   for (const d of seen) assert.deepEqual(parseBeacon(d)?.tag, tag)

@@ -27,6 +27,7 @@ const {
   topicFromNameplate,
   generateCode,
   splitCode,
+  connectionStats,
   blake2b256,
   AttemptCap,
   ERR_CONFIRMATION,
@@ -37,6 +38,7 @@ const {
   parseBeacon,
   lanInterfaces,
   onSubnet,
+  beaconEndpoint,
   LAN_GROUP,
   LAN_PORT,
   MAX_LAN_DIALS,
@@ -49,6 +51,7 @@ const {
 } = require('@ad-hal/engine')
 const { slow } = require('../test-helpers/tiers')
 const { FakeSwarm } = require('../test-helpers/fake-swarm')
+const HyperDHT = require('hyperdht')
 const { duplexPair } = require('../test-helpers/duplex-pair')
 
 const LOOPBACK = [{ name: 'lo', address: '127.0.0.1', netmask: '255.0.0.0' }]
@@ -138,6 +141,20 @@ test('the default interfaces: IPv4, private or link-local, not loopback, not a t
     eth1: [{ family: 'IPv4', address: '172.20.0.4', netmask: '255.255.0.0', internal: false }]
   }
   assert.deepEqual(lanInterfaces(all).map((i) => i.name), ['en0', 'en1', 'eth1'])
+})
+
+test('gate 3: the sender dials a beacon only as beaconEndpoint says: our tag, an ANNOUNCE, a source on our subnet, and only its port', () => {
+  const tag = lanTag('acid-acorn')
+  const en0 = { name: 'en0', address: '192.168.1.53', netmask: '255.255.255.0' }
+  const en1 = { name: 'en1', address: '10.0.0.7', netmask: '255.255.0.0' }
+  const announce = encodeAnnounce(tag, 4321)
+  assert.deepEqual(beaconEndpoint(announce, { address: '192.168.1.9' }, tag, [en0, en1]), { address: '192.168.1.9', port: 4321, iface: en0 })
+  assert.deepEqual(beaconEndpoint(announce, { address: '10.0.200.1' }, tag, [en0, en1]), { address: '10.0.200.1', port: 4321, iface: en1 }, 'dialed from the interface whose subnet it is on')
+  assert.equal(beaconEndpoint(announce, { address: '192.168.2.9' }, tag, [en0, en1]), null, 'off every subnet')
+  assert.equal(beaconEndpoint(announce, { address: '8.8.8.8' }, tag, [en0]), null)
+  assert.equal(beaconEndpoint(announce, { address: '192.168.1.9' }, lanTag('acid-acre'), [en0]), null, 'another drop\'s tag')
+  assert.equal(beaconEndpoint(encodeQuery(tag), { address: '192.168.1.9' }, tag, [en0]), null, 'a QUERY is not dialed')
+  assert.equal(beaconEndpoint(announce, { address: '192.168.1.9' }, tag, []), null, 'no interfaces, nothing dialed')
 })
 
 test('a beacon source is dialed only on our own subnet', () => {
@@ -326,6 +343,17 @@ test('gate 5: with no DHT, a drop pairs over the LAN, shows its code at once, an
   const [received, sent] = await transfer(rx, tx, sourcePath, outputDir)
   assert.equal(sent.sha256, sha256)
   assert.equal(received.sha256, sha256)
+  // What the CLIs' `connection` and the trial lines read, after the fact.
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  for (const socket of [rx.socket, tx.socket]) {
+    const stats = connectionStats(socket)
+    assert.equal(stats?.lan, true)
+    assert.equal(stats?.relayed, false)
+    assert.equal(stats?.remoteKind, 'loopback', 'the address kind survives the close')
+    assert.equal(stats?.rttMs, null)
+    assert.ok((stats?.bytesSent ?? 0) > 0 && (stats?.bytesReceived ?? 0) > 0)
+  }
+  assert.ok((connectionStats(tx.socket)?.bytesSent ?? 0) > 256 * 1024, 'the file went this way')
 })
 
 test('gate 5: a LAN path that cannot start does not end a drop the DHT can complete', slow, async (t) => {
@@ -385,6 +413,99 @@ test('gate 1: every datagram a drop sends is an ANNOUNCE or QUERY with its tag, 
     assert.deepEqual(b.tag, tag)
     for (const f of forbidden) assert.equal(d.includes(f), false, `a datagram carries ${f.length} forbidden bytes`)
   }
+})
+
+test('gate 1: two drops from one machine send beacons with nothing in common but the constants', slow, async (t) => {
+  /** @type {Buffer[]} */
+  const announces = []
+  for (let i = 0; i < 2; i++) {
+    const halves = splitCode(generateCode())
+    const lan = lanOn()
+    const seen = await captureGroup(t, lan.port)
+    const swarm = swarmFor(t, NO_DHT)
+    const ac = new AbortController()
+    /** @type {(v?: any) => void} */
+    let ready = () => {}
+    const isReady = new Promise((resolve) => { ready = resolve })
+    acceptOnce(swarm, topicFromNameplate(halves.nameplate), { ...halves, timeout: 10000, lan, signal: ac.signal, onAnnounced: () => ready() }).catch(() => {})
+    await isReady
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    ac.abort()
+    const a = seen.find((d) => parseBeacon(d)?.type === 'announce')
+    assert.ok(a, `drop ${i + 1} beaconed`)
+    announces.push(a)
+  }
+  const [a, b] = announces
+  assert.deepEqual(a.subarray(0, 11), b.subarray(0, 11), 'magic, version, and type: the constants')
+  assert.notDeepEqual(a.subarray(11, 43), b.subarray(11, 43), 'the tags differ')
+  assert.notEqual(a.readUInt16BE(43), b.readUInt16BE(43), 'the ports differ')
+})
+
+/** Whether this machine has a second loopback address (Linux, by default; not macOS). */
+function hasSecondLoopback () {
+  return new Promise((resolve) => {
+    const s = dgram.createSocket('udp4')
+    s.once('error', () => { s.close(); resolve(false) })
+    s.bind(0, '127.0.0.2', () => { s.close(); resolve(true) })
+  })
+}
+
+test('gate 3: a beacon from off our subnet is not dialed, on real sockets', slow, async (t) => {
+  if (!(await hasSecondLoopback())) {
+    t.skip('needs 127.0.0.2, which Linux has and macOS does not; beaconEndpoint\'s test covers the decision here')
+    return
+  }
+  const halves = splitCode(generateCode())
+  const tag = lanTag(halves.nameplate)
+  /** @type {Array<[string, boolean]>} */
+  const cases = [['255.255.255.255', false], ['255.0.0.0', true]]
+  for (const [netmask, expectDial] of cases) {
+    const lan = { interfaces: [{ name: 'lo', address: '127.0.0.1', netmask }], port: nextPort++ }
+    let accepted = 0
+    const server = net.createServer((s) => { accepted++; s.on('error', () => {}); s.destroy() })
+    await new Promise((resolve) => server.listen(0, '127.0.0.2', () => resolve(undefined)))
+    const forger = dgram.createSocket('udp4')
+    await new Promise((resolve) => forger.bind(0, '127.0.0.2', () => resolve(undefined)))
+    forger.setMulticastInterface('127.0.0.2')
+    forger.setMulticastLoopback(true)
+    const beacon = encodeAnnounce(tag, /** @type {any} */ (server.address()).port)
+    const timer = setInterval(() => forger.send(beacon, lan.port, LAN_GROUP), 100)
+    const swarm = swarmFor(t, NO_DHT)
+    const ac = new AbortController()
+    connectOnce(swarm, topicFromNameplate(halves.nameplate), { ...halves, timeout: 10000, lan, signal: ac.signal }).catch(() => {})
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    ac.abort()
+    clearInterval(timer)
+    forger.close()
+    server.close()
+    if (expectDial) assert.ok(accepted > 0, 'the control: on our subnet, it is dialed')
+    else assert.equal(accepted, 0, 'a source off our /32 is not dialed')
+  }
+})
+
+test('gate 5: a DHT announce that fails outright does not end a drop the LAN path is carrying', slow, async (t) => {
+  const halves = splitCode(generateCode())
+  const topic = topicFromNameplate(halves.nameplate)
+  const lan = lanOn()
+  /** A swarm whose announce fails at once, and whose lookup never finds anyone. */
+  const failingSwarm = () => {
+    const swarm = /** @type {any} */ (new FakeSwarm())
+    swarm.keyPair = HyperDHT.keyPair()
+    swarm.join = () => ({ flushed: () => Promise.reject(new Error('the announce failed')), refresh: () => Promise.resolve() })
+    return swarm
+  }
+  // The control first: with no LAN path, that failure ends the drop.
+  await assert.rejects(acceptOnce(failingSwarm(), topic, { ...halves, timeout: 10000 }), /the announce failed/)
+  /** @type {any} */
+  let announcedOn = null
+  const accepted = acceptOnce(failingSwarm(), topic, { ...halves, timeout: 10000, lan, onAnnounced: (info) => { announcedOn = info } })
+  const [rx, tx] = await Promise.all([accepted, connectOnce(failingSwarm(), topic, { ...halves, timeout: 10000, lan })])
+  assert.deepEqual(announcedOn, { path: 'lan' })
+  assert.equal(isLan(rx.socket), true)
+  rx.socket.on('error', () => {})
+  tx.socket.on('error', () => {})
+  rx.socket.destroy()
+  tx.socket.destroy()
 })
 
 test('gate 2: a guess over the LAN is counted, against the same cap as every other path', slow, async (t) => {
