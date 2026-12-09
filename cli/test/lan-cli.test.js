@@ -1,0 +1,186 @@
+'use strict'
+
+// LAN discovery through the CLIs: a drop with no DHT, gate 4 (`--no-lan`
+// means no packet), and the ADHAL_LAN override the tests run under
+// (cli/src/env.js). The engine's gates are in lan.test.js.
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const dgram = require('node:dgram')
+const path = require('node:path')
+const os = require('node:os')
+const fs = require('node:fs')
+const crypto = require('node:crypto')
+const { spawn } = require('node:child_process')
+const { lanTag, parseBeacon, splitCode, generateCode, LAN_GROUP } = require('@ad-hal/engine')
+const { parseLanOverride, lanOption } = require('../src/env')
+const { NOT_ANONYMOUS_LAN, NOT_ANONYMOUS } = require('../src/usage')
+const { slow } = require('../test-helpers/tiers')
+
+const REPO_ROOT = path.resolve(__dirname, '..', '..')
+const RECEIVE = path.join(REPO_ROOT, 'cli', 'src', 'swarm-receive.js')
+const SEND = path.join(REPO_ROOT, 'cli', 'src', 'swarm-send.js')
+const NO_DHT = '[{"host":"127.0.0.1","port":9}]'
+
+let nextPort = 30000 + Math.floor(Math.random() * 2000)
+
+test('ADHAL_LAN: unset is the default, "off" is --no-lan, and loopback:<port> is loopback only', () => {
+  assert.equal(parseLanOverride(undefined), undefined)
+  assert.equal(parseLanOverride(''), undefined)
+  assert.equal(parseLanOverride('off'), false)
+  assert.deepEqual(parseLanOverride('loopback:4000'), { interfaces: [{ name: 'lo', address: '127.0.0.1', netmask: '255.0.0.0' }], port: 4000 })
+  for (const bad of ['on', 'OFF', 'loopback', 'loopback:0', 'loopback:65536', 'loopback:12ab', 'eth0:4000', ' off']) {
+    assert.throws(() => parseLanOverride(bad), /ADHAL_LAN must be/, bad)
+  }
+  // The value is not echoed back.
+  assert.throws(() => parseLanOverride('secret-looking-value'), (err) => !/** @type {Error} */ (err).message.includes('secret-looking-value'))
+})
+
+test('--no-lan wins over ADHAL_LAN, and ADHAL_LAN over the default', () => {
+  assert.equal(lanOption([], undefined), true)
+  assert.equal(lanOption(['--no-lan'], undefined), false)
+  assert.equal(lanOption(['--no-lan'], 'loopback:4000'), false)
+  assert.equal(lanOption([], 'off'), false)
+  assert.deepEqual(lanOption([], 'loopback:4000'), parseLanOverride('loopback:4000'))
+})
+
+/**
+ * Spawns a CLI with --json and resolves each event as it comes.
+ * @param {string} script @param {string[]} args @param {NodeJS.ProcessEnv} env @param {string} [stdin]
+ */
+function cli (script, args, env, stdin) {
+  const child = spawn(process.execPath, [script, '--json', ...args], { env })
+  /** @type {any[]} */
+  const events = []
+  /** @type {Array<(e: any) => boolean>} */
+  const waiters = []
+  /** @type {Array<(e: any) => void>} */
+  const resolvers = []
+  let buf = ''
+  child.stdout.on('data', (d) => {
+    buf += d
+    let i
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i)
+      buf = buf.slice(i + 1)
+      const e = JSON.parse(line)
+      events.push(e)
+      for (let k = waiters.length - 1; k >= 0; k--) {
+        if (waiters[k](e)) { resolvers[k](e); waiters.splice(k, 1); resolvers.splice(k, 1) }
+      }
+    }
+  })
+  child.stderr.resume()
+  if (stdin !== undefined) child.stdin.end(stdin)
+  const exited = new Promise((resolve) => child.on('exit', resolve))
+  return {
+    child,
+    events,
+    exited,
+    /** @param {(e: any) => boolean} match @returns {Promise<any>} */
+    waitFor: (match) => {
+      const found = events.find(match)
+      if (found) return Promise.resolve(found)
+      return new Promise((resolve) => { waiters.push(match); resolvers.push(resolve) })
+    }
+  }
+}
+
+/** @param {any} t */
+async function workdir (t) {
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'adhal-lan-cli-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const src = path.join(dir, 'source.bin')
+  const body = crypto.randomBytes(512 * 1024)
+  await fs.promises.writeFile(src, body)
+  const out = path.join(dir, 'rx')
+  await fs.promises.mkdir(out)
+  return { src, out, sha256: crypto.createHash('sha256').update(body).digest('hex') }
+}
+
+test('a drop through the CLIs with no DHT pairs over the LAN and says so', slow, async (t) => {
+  const { src, out, sha256 } = await workdir(t)
+  const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${nextPort++}`, ADHAL_JOIN_TIMEOUT: '20000' }
+  const rx = cli(RECEIVE, ['--yes', '--new', out], env)
+  t.after(() => rx.child.kill())
+  const announced = await rx.waitFor((e) => e.event === 'announced')
+  assert.equal(announced.path, 'lan')
+  assert.ok(announced.ms < 2000, `the code is ready in ${announced.ms} ms`)
+  const { code } = await rx.waitFor((e) => e.event === 'code')
+  const tx = cli(SEND, ['-', src], env, `${code}\n`)
+  t.after(() => tx.child.kill())
+  const [rxExit, txExit] = await Promise.all([rx.exited, tx.exited])
+  assert.equal(rxExit, 0)
+  assert.equal(txExit, 0)
+  for (const side of [rx, tx]) {
+    const start = side.events.find((e) => e.event === 'start')
+    assert.equal(start.lan, true)
+    const warning = side.events.find((e) => e.event === 'warning' && e.kind === 'not-anonymous')
+    assert.equal(warning.message, NOT_ANONYMOUS_LAN)
+    const paired = side.events.find((e) => e.event === 'paired')
+    assert.equal(paired.lan, true)
+  }
+  const done = tx.events.find((e) => e.event === 'done')
+  assert.equal(done.sha256, sha256)
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(out, 'source.bin'))).digest('hex'), sha256)
+})
+
+/**
+ * Every datagram on the group at `port`, from every interface this machine
+ * has, loopback included.
+ * @param {any} t @param {number} port
+ * @returns {Promise<Buffer[]>}
+ */
+function captureEverywhere (t, port) {
+  return new Promise((resolve) => {
+    /** @type {Buffer[]} */
+    const seen = []
+    const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true })
+    sock.on('message', (m) => seen.push(Buffer.from(m)))
+    sock.on('error', () => {})
+    sock.bind(port, () => {
+      for (const addrs of Object.values(os.networkInterfaces())) {
+        for (const a of addrs || []) {
+          if (a.family !== 'IPv4') continue
+          try { sock.addMembership(LAN_GROUP, a.address) } catch {}
+        }
+      }
+      resolve(seen)
+    })
+    t.after(() => sock.close())
+  })
+}
+
+test('gate 4: with --no-lan, a receiver sends no packet to the group, even with ADHAL_LAN set', slow, async (t) => {
+  const port = nextPort++
+  const seen = await captureEverywhere(t, port)
+  const { out } = await workdir(t)
+  const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${port}`, ADHAL_JOIN_TIMEOUT: '3000' }
+  // The code on stdin for both: with no DHT and no LAN, the receiver
+  // never announces, so it never shows a code of its own.
+  const code = generateCode()
+  const rx = cli(RECEIVE, ['--yes', '--no-lan', '-', out], env, `${code}\n`)
+  // A sender too: it would QUERY.
+  const tx = cli(SEND, ['--no-lan', '-', __filename], env, `${code}\n`)
+  await Promise.all([rx.exited, tx.exited])
+  for (const side of [rx, tx]) {
+    assert.equal(side.events.find((e) => e.event === 'start').lan, false)
+    assert.equal(side.events.find((e) => e.event === 'warning' && e.kind === 'not-anonymous').message, NOT_ANONYMOUS)
+    assert.equal(side.events.find((e) => e.event === 'failed').code, 'ERR_NO_PEER')
+  }
+  assert.equal(rx.events.some((e) => e.event === 'announced'), false, 'no LAN announce, and the DHT was never reached')
+  assert.deepEqual(seen, [], `${seen.length} datagrams on the group`)
+})
+
+test('gate 4: and the same drop without --no-lan does send them (the control)', slow, async (t) => {
+  const port = nextPort++
+  const seen = await captureEverywhere(t, port)
+  const { out } = await workdir(t)
+  const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${port}`, ADHAL_JOIN_TIMEOUT: '3000' }
+  const rx = cli(RECEIVE, ['--yes', '--new', out], env)
+  const { code } = await rx.waitFor((e) => e.event === 'code')
+  await rx.exited
+  const tag = lanTag(splitCode(code).nameplate)
+  assert.ok(seen.length > 0, 'the receiver beaconed')
+  for (const d of seen) assert.deepEqual(parseBeacon(d)?.tag, tag)
+})

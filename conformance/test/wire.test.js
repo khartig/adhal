@@ -22,6 +22,7 @@ const CPACE = require('../vectors/cpace.json')
 const HANDSHAKE = require('../vectors/handshake.json')
 const FRAMES = require('../vectors/frames-negative.json')
 const HANDSHAKE_NEGATIVE = require('../vectors/handshake-negative.json')
+const LAN = require('../vectors/lan.json')
 
 const h = (/** @type {string} */ s) => Buffer.from(s, 'hex')
 const hex = (/** @type {Buffer} */ b) => b.toString('hex')
@@ -44,6 +45,22 @@ test('code.json: BLAKE2b-256 of "abc", and every topic', () => {
   assert.notEqual(hex(wire.blake2b(utf8('abc'), 64)).slice(0, 64), CODE.blake2b256Abc, 'BLAKE2b-256 is not a truncated BLAKE2b-512')
   assert.equal(wire.TOPIC_LABEL, CODE.topicLabel)
   for (const v of CODE.vectors) assert.equal(hex(wire.topic(v.nameplate)), v.topic, v.what)
+})
+
+test('lan.json: every tag, ANNOUNCE, and QUERY, rebuilt from LAN-DISCOVERY.md section 4', () => {
+  assert.equal(hex(utf8('adhal-lan')), LAN.magic)
+  assert.equal(LAN.group, '239.255.65.68')
+  assert.equal(LAN.port, 16708)
+  assert.equal(LAN.ttl, 1)
+  for (const v of LAN.vectors) {
+    const tag = wire.blake2b(wire.lvCat(utf8(LAN.tagLabel), utf8(v.nameplate)), 32)
+    assert.equal(hex(tag), v.tag, v.nameplate)
+    assert.notEqual(hex(tag), hex(wire.topic(v.nameplate)), 'the tag is not the topic')
+    const port = Buffer.alloc(2)
+    port.writeUInt16BE(v.tcpPort)
+    assert.equal(hex(Buffer.concat([h(LAN.magic), Buffer.from([1, 1]), tag, port])), v.announce)
+    assert.equal(hex(Buffer.concat([h(LAN.magic), Buffer.from([1, 2]), tag])), v.query)
+  }
 })
 
 test('cpace.json: the string utilities', () => {
