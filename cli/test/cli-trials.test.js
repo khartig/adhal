@@ -283,7 +283,7 @@ test('two drivers against a testnet agree on every trial, in both receive modes'
   const bytes = crypto.randomBytes(512 * 1024)
   await fs.promises.writeFile(file, bytes)
   const sha = crypto.createHash('sha256').update(bytes).digest('hex')
-  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap) }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_LAN: 'off' }
 
   for (const mode of ['dir', 'stdout']) {
     const start = Math.floor(Date.now() / 1000) + 4
@@ -333,7 +333,7 @@ test('a sender that finds nobody ends in its own ERR_NO_PEER, not stopped by the
   const start = Math.floor(Date.now() / 1000) + 3
   const out = path.join(dir, 'tx.json')
   const run = /** @type {any} */ (await driver(['--role', 'sender', '--seed', `alone-${start}`, '--trials', '1', '--slot', '20', '--lead', '3',
-    '--start-epoch', String(start), '--no-environment', '--file', file, '--out', out], { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap) }))
+    '--start-epoch', String(start), '--no-environment', '--file', file, '--out', out], { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_LAN: 'off' }))
   assert.equal(run.code, 0, run.out)
   const [r] = JSON.parse(fs.readFileSync(out, 'utf8')).results
   assert.equal(r.outcome, 'no-peer', JSON.stringify(r))

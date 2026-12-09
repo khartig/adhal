@@ -156,7 +156,7 @@ async function drop (t, { failPunch, senderRelay, receiverRelay, joinTimeout = 3
   await fs.promises.writeFile(source, bytes)
   const out = path.join(dir, 'out')
 
-  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_JOIN_TIMEOUT: String(joinTimeout), ...(traceDir ? { ADHAL_RELAY_TRACE: traceDir } : {}) }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: String(joinTimeout), ...(traceDir ? { ADHAL_RELAY_TRACE: traceDir } : {}) }
   const trace = !!traceDir
   const relayArg = `--relay=${relay.publicKey.toString('hex')}`
   const code = generateCode()
@@ -342,7 +342,7 @@ test('the relay trace records both sides of a relayed pairing, joined by token, 
 
 test('a bare --relay is refused before any network work', slow, async (t) => {
   const key = HyperDHT.keyPair().publicKey.toString('hex')
-  const env = { ...process.env, ADHAL_BOOTSTRAP: '[{"host":"127.0.0.1","port":9}]', ADHAL_JOIN_TIMEOUT: '1500' }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: '[{"host":"127.0.0.1","port":9}]', ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: '1500' }
   for (const [script, args] of /** @type {Array<[string, string[]]>} */ ([[SEND, ['-', __filename, '--json', '--relay', key]], [RECEIVE, ['-', '--json', '--relay', key]]])) {
     const p = run(script, args, env, `${generateCode()}\n`, { failPunch: false })
     t.after(() => p.child.kill())
@@ -619,7 +619,7 @@ test('gate 2: a guess made through the relay counts toward the receiver\'s cap, 
   await fs.promises.writeFile(source, bytes)
   const out = path.join(dir, 'out')
 
-  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_JOIN_TIMEOUT: '60000' }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: '60000' }
   const code = generateCode()
   const { nameplate } = splitCode(code)
   const rx = run(RECEIVE, ['-', out, '--json', '--yes'], env, `${code}\n`, { failPunch: true })
@@ -703,7 +703,7 @@ test('gate 3: two relayed drops with one code pair on fresh, unrelated tokens, e
   const source = path.join(dir, 'payload.bin')
   await fs.promises.writeFile(source, bytes)
   const tokenLog = path.join(dir, 'tokens.jsonl')
-  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_JOIN_TIMEOUT: '30000', ADHAL_TEST_TOKEN_LOG: tokenLog }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: '30000', ADHAL_TEST_TOKEN_LOG: tokenLog }
 
   // One code, used twice: whatever a token were derived from in the code,
   // the two drops would share it.
@@ -850,7 +850,7 @@ test('gate 5: a relayed drop the relay cuts off says a relay may have ended it, 
   await fs.promises.writeFile(source, bytes)
   const out = path.join(dir, 'out')
   const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
-  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_JOIN_TIMEOUT: '30000' }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: '30000' }
 
   /** @param {any} relay @param {string} label */
   const relayedDrop = async (relay, label) => {

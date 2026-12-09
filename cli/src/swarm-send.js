@@ -21,15 +21,15 @@
 // --json replaces the human lines with the event stream in ./events.js, on
 // stdout: docs/CLI-CONTRACT.md section 3.
 
-const { createSwarm, onPeerRelayRefused, onRelayCapReached, isRelayed, connectionStats, connectOnce, sendFile, sendStream, resolveCode, displayName } = require('@ad-hal/engine')
+const { createSwarm, destroySwarm, onPeerRelayRefused, onRelayCapReached, isRelayed, connectionStats, isLan, connectOnce, sendFile, sendStream, resolveCode, displayName } = require('@ad-hal/engine')
 
 const { createProgressReporter } = require('./progress')
 const { installCancelHandler } = require('./signals')
 const { describeError, relayCutNote, isCancellation } = require('./report')
 const { readCode } = require('./read-code')
-const { parseBootstrap } = require('./env')
+const { parseBootstrap, lanOption } = require('./env')
 const { createEventStream, peerId, connectionField, version } = require('./events')
-const { usage, NOT_ANONYMOUS, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote } = require('./usage')
+const { usage, notAnonymous, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote } = require('./usage')
 const { relayFlag } = require('./relay-flag')
 
 
@@ -168,10 +168,12 @@ async function main () {
   // display the code at all: it is not showing it to anybody.
   if (code !== codeInput) say(`[swarm-send] code resolved to nameplate ${nameplate} (secret not shown)`)
 
-  let bootstrap, relayThrough
+  let bootstrap, relayThrough, lan
   try {
     bootstrap = parseBootstrap()
     relayThrough = relayFlag(argv)
+    // On unless --no-lan or ADHAL_LAN=off (./env.js).
+    lan = lanOption(argv)
   } catch (err) {
     refuse('ERR_USAGE', err.message)
     return
@@ -204,14 +206,14 @@ async function main () {
   /** @type {any} */
   let connection = null
   if (events) {
-    events.emit('start', { version, time: new Date().toISOString(), joinTimeout: timeout, refreshInterval: refresh ?? 4000, stream: streaming, relay: relayThrough !== null, refusePeerRelay })
-    events.emit('warning', { kind: 'not-anonymous', message: NOT_ANONYMOUS })
+    events.emit('start', { version, time: new Date().toISOString(), joinTimeout: timeout, refreshInterval: refresh ?? 4000, stream: streaming, relay: relayThrough !== null, refusePeerRelay, lan: lan !== false })
+    events.emit('warning', { kind: 'not-anonymous', message: notAnonymous(lan !== false) })
     for (const warning of held) events.emit('warning', warning)
   }
   // See swarm-receive.js: the topic hex only on request (Q-17).
   say(`[swarm-send] joining topic${verbose ? ` ${topic.toString('hex')}` : ''} (refresh=${refresh ?? 4000}ms, timeout=${timeout}ms)`)
   // Q-09; see swarm-receive.js.
-  say(`[swarm-send] note: ${NOT_ANONYMOUS}`)
+  say(`[swarm-send] note: ${notAnonymous(lan !== false)}`)
 
   try {
     // Set once connectOnce resolves; see swarm-receive.js.
@@ -231,6 +233,19 @@ async function main () {
       // can sit for two minutes with nothing to show -- and until the failure-reporting work
       // there was no way to cancel it.
       signal: cancel.signal,
+      // LAN discovery, in parallel with the DHT (docs/LAN-DISCOVERY.md).
+      lan,
+      onLanUnavailable: (err) => {
+        const message = lanUnavailableNote(err)
+        if (events) events.emit('warning', { kind: 'lan-unavailable', message })
+        say(`[swarm-send] note: ${message}`)
+      },
+      // Once: the sender has made MAX_LAN_DIALS dials (engine/src/lan.js).
+      onLanDialsCapped: (dials) => {
+        const message = lanDialsCappedNote(dials)
+        if (events) events.emit('warning', { kind: 'lan-dials-capped', message, lanDials: dials })
+        say(`[swarm-send] note: ${message}`)
+      },
       // See swarm-receive.js: without these, "connected to several peers
       // that all died before confirming" is indistinguishable from
       // "never found anyone".
@@ -272,8 +287,9 @@ async function main () {
     // Whether it is relayed as it pairs; `done` says where it ended, since
     // hyperdht can move it onto a direct path (isRelayed).
     const relayed = isRelayed(socket)
-    if (events) events.emit('paired', { peer: peerId(peerInfo), relayed })
-    say(`[swarm-send] connected to ${peerInfo.publicKey.toString('hex').slice(0, 12)}...${relayed ? ' through a relay' : ''}`)
+    const onLan = isLan(socket)
+    if (events) events.emit('paired', { peer: peerId(peerInfo), relayed, lan: onLan })
+    say(`[swarm-send] connected to ${peerInfo.publicKey.toString('hex').slice(0, 12)}...${relayed ? ' through a relay' : ''}${onLan ? ` ${PAIRED_ON_LAN}` : ''}`)
     if (relayed) say(`[swarm-send] note: ${RELAYED}`)
     // Without a listener, a late socket-level error (e.g. after the
     // transfer completes, while tearing down) throws as an uncaught
@@ -373,7 +389,8 @@ async function main () {
     if (!cancel.cancelled()) process.exitCode = 1
   } finally {
     cancel.dispose()
-    await swarm.destroy()
+    // Bounded: with no DHT to unannounce to, a plain destroy waits seconds.
+    await destroySwarm(swarm)
   }
 }
 

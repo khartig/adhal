@@ -475,7 +475,7 @@ test('Ctrl-C while the receiver CLI waits for a peer exits promptly, cleanly, an
   // Ctrl-C.
   const env = {
     ...process.env,
-    ADHAL_BOOTSTRAP: JSON.stringify(testnet.bootstrap),
+    ADHAL_BOOTSTRAP: JSON.stringify(testnet.bootstrap), ADHAL_LAN: 'off',
     // Generous, so "it exited quickly" cannot be the join timeout firing.
     ADHAL_JOIN_TIMEOUT: '60000',
     ADHAL_NO_PROGRESS: '1',
@@ -655,7 +655,7 @@ test('Ctrl-C while the sender CLI looks for a peer exits promptly, cleanly, and 
 
   const env = {
     ...process.env,
-    ADHAL_BOOTSTRAP: JSON.stringify(testnet.bootstrap),
+    ADHAL_BOOTSTRAP: JSON.stringify(testnet.bootstrap), ADHAL_LAN: 'off',
     // Generous, so "it exited quickly" cannot be the join timeout firing.
     // This is the whole test: with the signal ignored, the process sits
     // here for the full minute.

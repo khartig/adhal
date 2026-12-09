@@ -292,7 +292,7 @@ test('the receiver CLI reports a dropped candidate and keeps waiting', slow, asy
 
   const env = {
     ...process.env,
-    ADHAL_BOOTSTRAP: JSON.stringify(testnet.bootstrap),
+    ADHAL_BOOTSTRAP: JSON.stringify(testnet.bootstrap), ADHAL_LAN: 'off',
     ADHAL_JOIN_TIMEOUT: '60000',
     NO_COLOR: '1'
   }

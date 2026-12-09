@@ -11,6 +11,23 @@
 // announce records. Saying so up front is cheaper than anyone assuming
 // otherwise.
 const NOT_ANONYMOUS = 'not anonymous: your IP address is visible to the peer, and to the DHT nodes near this drop\'s topic'
+// With LAN discovery on (the default; docs/LAN-DISCOVERY.md), and what it
+// adds: THREAT-MODEL.md section 9.1.
+const NOT_ANONYMOUS_LAN = 'not anonymous: your IP address is visible to the peer, to the DHT nodes near this drop\'s topic, ' +
+  'and, with your MAC address, to everyone on your local network (--no-lan to stop that)'
+/** @param {boolean} lan */
+const notAnonymous = (lan) => lan ? NOT_ANONYMOUS_LAN : NOT_ANONYMOUS
+
+// The first time LAN discovery cannot start: the drop goes on over the DHT.
+/** @param {Error} err */
+const lanUnavailableNote = (err) => `LAN discovery could not start (${err.message}); looking for the peer over the DHT only`
+// Once, when the sender has made all the LAN dials it may (MAX_LAN_DIALS
+// in engine/src/lan.js): beacons from here on are ignored.
+/** @param {number} dials */
+const lanDialsCappedNote = (dials) => `dialed ${dials} local network addresses without pairing, the most a drop dials; ` +
+  'more beacons for this code are being ignored, which a forger on the network could cause. Still looking over the DHT'
+// Said once a drop pairs over the local network.
+const PAIRED_ON_LAN = 'over the local network'
 
 // Printed by both swarm CLIs the first time hyperdht refuses a hole punch
 // because both NATs are randomized (HOLEPUNCH_REFUSED in
@@ -87,6 +104,10 @@ Options:
   --refuse-peer-relay     never connect through a relay the peer names. By
                           default hyperdht follows one if the peer asks, which
                           shows your IP address to that relay's operator.
+  --no-lan                do not look for the peer on the local network. By
+                          default a drop is also announced there, with no
+                          DHT needed, and everyone on that network can see
+                          it waiting and from which address.
   --code-stdin            the same as passing - as the code
   --code-on-argv          allow a code as an argument. It is then in your shell
                           history and visible to \`ps\` for as long as the drop runs.
@@ -121,6 +142,10 @@ Options:
   --refuse-peer-relay     never connect through a relay the peer names. By
                           default hyperdht follows one if the peer asks, which
                           shows your IP address to that relay's operator.
+  --no-lan                do not look for the peer on the local network. By
+                          default a drop is also announced there, with no
+                          DHT needed, and everyone on that network can see
+                          it waiting and from which address.
   --json                  report the drop as JSON lines on stdout, in place of
                           these lines. See docs/CLI-CONTRACT.md.
   --insecure-opaque-code  accept a code that is not drop-code words. This
@@ -159,4 +184,4 @@ function usage (cli) {
   return USAGE[cli]
 }
 
-module.exports = { usage, NOT_ANONYMOUS, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote, TEST_ONLY }
+module.exports = { usage, NOT_ANONYMOUS, NOT_ANONYMOUS_LAN, notAnonymous, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote, TEST_ONLY }

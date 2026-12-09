@@ -29,18 +29,18 @@
 
 const path = require('path')
 const fs = require('fs')
-const { createSwarm, onPeerRelayRefused, onRelayCapReached, isRelayed, connectionStats, acceptOnce, receiveFile, closeAfterResult, generateCode, encodeQrPayload, resolveCode, displayName, KNOWN_CAPS } = require('@ad-hal/engine')
+const { createSwarm, destroySwarm, onPeerRelayRefused, onRelayCapReached, isRelayed, connectionStats, isLan, acceptOnce, receiveFile, closeAfterResult, generateCode, encodeQrPayload, resolveCode, displayName, KNOWN_CAPS } = require('@ad-hal/engine')
 
 const { printQr } = require('./qr')
 const { readCode } = require('./read-code')
 const { createProgressReporter } = require('./progress')
 const { installCancelHandler } = require('./signals')
 const { describeError, relayCutNote, isCancellation } = require('./report')
-const { parseBootstrap } = require('./env')
+const { parseBootstrap, lanOption } = require('./env')
 const { createConsent, riskWarning } = require('./consent')
 const { createContentionMonitor } = require('./contention')
 const { createEventStream, peerId, connectionField, version } = require('./events')
-const { usage, NOT_ANONYMOUS, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote } = require('./usage')
+const { usage, notAnonymous, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote } = require('./usage')
 const { relayFlag } = require('./relay-flag')
 
 
@@ -81,7 +81,7 @@ function maxSize () {
 // stays unambiguously "that's a code", exactly as the Hyperswarm CLI defined it: a bare
 // path and a bare code are not reliably distinguishable, and guessing wrong
 // would silently save into a directory named after a word.
-const KNOWN_FLAGS = new Set(['--new', '--insecure-opaque-code', '--replace', '--code-stdin', '--verbose', '--yes', '--code-on-argv', '--stdout', '--json', '--refuse-peer-relay', '--help'])
+const KNOWN_FLAGS = new Set(['--new', '--insecure-opaque-code', '--replace', '--code-stdin', '--verbose', '--yes', '--code-on-argv', '--stdout', '--json', '--refuse-peer-relay', '--no-lan', '--help'])
 
 function parseArgs (argv) {
   const flags = argv.filter((a) => a.startsWith('--'))
@@ -229,9 +229,11 @@ async function main () {
   }
   const { code, topic, nameplate, secret } = resolved
 
-  let bootstrap
+  let bootstrap, lan
   try {
     bootstrap = parseBootstrap()
+    // On unless --no-lan or ADHAL_LAN=off (./env.js).
+    lan = lanOption(argv)
   } catch (err) {
     refuse('ERR_USAGE', err)
     return
@@ -272,8 +274,8 @@ async function main () {
   /** @type {any} */
   let connection = null
   if (events) {
-    events.emit('start', { version, time: new Date().toISOString(), joinTimeout: timeout, refreshInterval: refresh ?? 4000, stdout: parsed.toStdout, relay: parsed.relayThrough !== null, refusePeerRelay: parsed.refusePeerRelay })
-    events.emit('warning', { kind: 'not-anonymous', message: NOT_ANONYMOUS })
+    events.emit('start', { version, time: new Date().toISOString(), joinTimeout: timeout, refreshInterval: refresh ?? 4000, stdout: parsed.toStdout, relay: parsed.relayThrough !== null, refusePeerRelay: parsed.refusePeerRelay, lan: lan !== false })
+    events.emit('warning', { kind: 'not-anonymous', message: notAnonymous(lan !== false) })
     for (const warning of held) events.emit('warning', warning)
   }
   // The topic is a commitment to the nameplate, and this line lands in
@@ -281,7 +283,7 @@ async function main () {
   // (Q-17); the nameplate itself is already on screen in the code.
   say(`[swarm-receive] joining topic${parsed.verbose ? ` ${topic.toString('hex')}` : ''} (refresh=${refresh ?? 4000}ms, timeout=${timeout}ms)`)
   // Q-09: before anything connects, so nobody learns it afterwards.
-  say(`[swarm-receive] note: ${NOT_ANONYMOUS}`)
+  say(`[swarm-receive] note: ${notAnonymous(lan !== false)}`)
   const contention = createContentionMonitor({
     label: 'swarm-receive',
     log: events
@@ -317,6 +319,13 @@ async function main () {
       // was the one state with no way out but killing the process, and
       // the sender then saw a reset indistinguishable from a dead punch.
       signal: cancel.signal,
+      // LAN discovery, in parallel with the DHT (docs/LAN-DISCOVERY.md).
+      lan,
+      onLanUnavailable: (err) => {
+        const message = lanUnavailableNote(err)
+        if (events) events.emit('warning', { kind: 'lan-unavailable', message })
+        say(`[swarm-receive] note: ${message}`)
+      },
       // Log each candidate and each discarded one. A drop that fails
       // because peers connect and then vanish looks identical to one that
       // found nobody unless these lines are visible.
@@ -366,15 +375,17 @@ async function main () {
       // showing it earlier invites exactly the lookup-before-announce race
       // that engine/src/swarm.js documents. demo-swarm.js waits for this
       // line before spawning the sender.
-      onAnnounced: () => {
+      // On whichever path is ready first: with LAN discovery, the local
+      // network's beacon, which needs no DHT and is up in milliseconds.
+      onAnnounced: ({ path: announcedOn }) => {
         if (events) {
-          events.emit('announced')
+          events.emit('announced', { path: announcedOn })
           // The secret, in the event stream: the same exposure as the
           // human output's, which prints it for a person to read out
           // (CLI-CONTRACT.md section 3.2).
           if (generated) events.emit('code', { code, payload: encodeQrPayload(code) })
         }
-        say('[swarm-receive] announced, waiting for a peer...')
+        say(`[swarm-receive] announced${announcedOn === 'lan' ? ' on the local network' : ''}, waiting for a peer...`)
         if (generated && !events) {
           say()
           printQr(encodeQrPayload(code), say)
@@ -389,8 +400,9 @@ async function main () {
     contention.paired()
     // See swarm-send.js: relayed as it pairs, and `done` says where it ended.
     const relayed = isRelayed(socket)
-    if (events) events.emit('paired', { peer: peerId(peerInfo), relayed })
-    say(`[swarm-receive] connection from ${peerInfo.publicKey.toString('hex').slice(0, 12)}...${relayed ? ' through a relay' : ''}`)
+    const onLan = isLan(socket)
+    if (events) events.emit('paired', { peer: peerId(peerInfo), relayed, lan: onLan })
+    say(`[swarm-receive] connection from ${peerInfo.publicKey.toString('hex').slice(0, 12)}...${relayed ? ' through a relay' : ''}${onLan ? ` ${PAIRED_ON_LAN}` : ''}`)
     if (relayed) say(`[swarm-receive] note: ${RELAYED}`)
     // Without a listener, a late socket-level error (e.g. after the
     // transfer completes, while tearing down) throws as an uncaught
@@ -529,7 +541,8 @@ async function main () {
     // A question still on screen after the transfer ended some other way.
     consent.close()
     cancel.dispose()
-    await swarm.destroy()
+    // Bounded: with no DHT to unannounce to, a plain destroy waits seconds.
+    await destroySwarm(swarm)
   }
 }
 

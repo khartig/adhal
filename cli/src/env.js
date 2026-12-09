@@ -46,4 +46,47 @@ function parseBootstrap (raw = process.env.ADHAL_BOOTSTRAP) {
   })
 }
 
-module.exports = { parseBootstrap, MAX_BOOTSTRAP_NODES }
+/**
+ * ADHAL_LAN overrides LAN discovery for tests and diagnostics, as
+ * ADHAL_BOOTSTRAP does the DHT. Unset, LAN discovery is on, on the
+ * machine's local network interfaces, unless --no-lan
+ * (docs/LAN-DISCOVERY.md). Two values:
+ *
+ *   off               no LAN discovery, as --no-lan. For test harnesses
+ *                     whose arguments are fixed, and which test the DHT
+ *                     or the relay path rather than the LAN one.
+ *   loopback:<port>   LAN discovery on 127.0.0.1 only, on this group
+ *                     port rather than 16708, so that a test's drops
+ *                     meet each other and never a real drop.
+ *
+ * Validated like ADHAL_BOOTSTRAP: anything else is refused before any
+ * network work, without echoing the value back.
+ *
+ * @param {string | undefined} [raw]
+ * @returns {undefined | false | { interfaces: Array<{ name: string, address: string, netmask: string }>, port: number }}
+ *   undefined when unset (the default applies), false for off
+ */
+function parseLanOverride (raw = process.env.ADHAL_LAN) {
+  if (raw === undefined || raw === '') return undefined
+  if (raw === 'off') return false
+  const m = /^loopback:(\d{1,5})$/.exec(raw)
+  const port = m ? Number(m[1]) : 0
+  if (!m || port < 1 || port > 65535) {
+    throw new Error(`ADHAL_LAN must be "off" or "loopback:<port 1-65535>" (${raw.length} characters given)`)
+  }
+  return { interfaces: [{ name: 'lo', address: '127.0.0.1', netmask: '255.0.0.0' }], port }
+}
+
+/**
+ * What a swarm CLI passes as acceptOnce/connectOnce's `lan`: --no-lan
+ * wins, then ADHAL_LAN, then on.
+ * @param {string[]} flags
+ * @param {string | undefined} [raw]
+ */
+function lanOption (flags, raw = process.env.ADHAL_LAN) {
+  if (flags.includes('--no-lan')) return false
+  const override = parseLanOverride(raw)
+  return override === undefined ? true : override
+}
+
+module.exports = { parseBootstrap, parseLanOverride, lanOption, MAX_BOOTSTRAP_NODES }

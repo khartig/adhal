@@ -88,7 +88,7 @@ async function attemptTransfer (t) {
     // wrong path. generateCode() is equally unique per run and exercises
     // what a user actually gets.
     const code = generateCode()
-    const env = { ...process.env, ADHAL_BOOTSTRAP: bootstrapEnv }
+    const env = { ...process.env, ADHAL_BOOTSTRAP: bootstrapEnv, ADHAL_LAN: 'off' }
 
     const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'adhal-swarm-'))
     const sourcePath = path.join(tmpDir, 'source.bin')

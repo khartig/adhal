@@ -53,7 +53,7 @@ function run (script, args) {
   return new Promise((resolve) => {
     // No bootstrap: every case here must end before any network work.
     const child = spawn(process.execPath, [path.join(SRC, script), ...args], {
-      env: { ...process.env, NO_COLOR: '1', ADHAL_NO_PROGRESS: '1', ADHAL_BOOTSTRAP: '[{"host":"127.0.0.1","port":9}]', ADHAL_JOIN_TIMEOUT: '1' }
+      env: { ...process.env, NO_COLOR: '1', ADHAL_NO_PROGRESS: '1', ADHAL_BOOTSTRAP: '[{"host":"127.0.0.1","port":9}]', ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: '1' }
     })
     child.stdin.end()
     let stdout = ''

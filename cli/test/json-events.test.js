@@ -259,7 +259,7 @@ async function testnet (t) {
   const createTestnet = require('hyperdht/testnet')
   const net = await createTestnet(5)
   t.after(() => net.destroy())
-  return { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_JOIN_TIMEOUT: '30000' }
+  return { ...process.env, ADHAL_BOOTSTRAP: JSON.stringify(net.bootstrap), ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: '30000' }
 }
 
 /** Pairing on a testnet can lose a race (docs/history/WORK-RECORD.md, W17): a few tries. */
@@ -460,7 +460,7 @@ test('a warning raised while the code is read comes after start, not before it',
   // Found on the first real two-machine run (2026-10-29): with
   // --code-on-argv, the code-on-argv warning was the first line. Nothing
   // answers at this bootstrap, so the drop ends in ERR_NO_PEER quickly.
-  const env = { ...process.env, ADHAL_BOOTSTRAP: '[{"host":"127.0.0.1","port":9}]', ADHAL_JOIN_TIMEOUT: '1500' }
+  const env = { ...process.env, ADHAL_BOOTSTRAP: '[{"host":"127.0.0.1","port":9}]', ADHAL_LAN: 'off', ADHAL_JOIN_TIMEOUT: '1500' }
   const code = require('@ad-hal/engine').generateCode()
   const tx = run(SEND, [code, __filename, '--code-on-argv', '--json'], env, null)
   assert.equal(await tx.exited, 1)
