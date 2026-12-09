@@ -388,3 +388,4 @@ networks. They are not shipped (`files` in `engine/package.json` is
 | `scratch-cancel-latency.js`, `scratch-fsync.js` | The measurements behind PROTOCOL §8.2 and §8.3 |
 | `scratch-relay-spike.js` | The relay experiment: whether blind-relay carries a drop when the punch fails, against §8's gates, on a testnet |
 | `scratch-relay-probe.js` | Whether this machine reaches a relay by its key, and from which address it answers |
+| `scratch-lan-probe.js` | Whether two machines on one LAN reach each other by LAN discovery, each way, run on both at once: which interfaces it chose, whether it heard its own beacon, and as dialer and as listener whether it reached the other. The first step of T1 ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md) §7) |

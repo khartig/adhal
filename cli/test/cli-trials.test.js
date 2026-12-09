@@ -208,6 +208,21 @@ test('a relayed trial says so in its log line and its summary, and is not counte
   assert.ok(lines.some((l) => /trial\(s\) 3: hole punches were tried and failed/.test(l)), lines.join('\n'))
 })
 
+test('a trial that paired over the LAN says so in its log line and its summary, apart from a DHT drop on the same LAN', () => {
+  const lan = { lan: true, relayed: false, remoteKind: 'private', rttMs: null, mtu: null, retransmits: null, rtoCount: null, fastRecoveries: null, inflight: null, packetsSent: null, packetsReceived: null, bytesSent: 10, bytesReceived: 7, duplicatesRefused: 0, punchWaitMs: 0 }
+  const dht = { lan: false, relayed: false, remoteKind: 'private', rttMs: 3, mtu: 1200, retransmits: 0, rtoCount: 0, fastRecoveries: 0, inflight: 0, packetsSent: 9, packetsReceived: 8, bytesSent: 10, bytesReceived: 7, duplicatesRefused: 0, punchWaitMs: 0 }
+  assert.equal(pathInfo(lan), ' path=lan(private)')
+  assert.equal(pathInfo(dht), ' path=private rtt=3ms retx=0 rto=0')
+  const { lines, summary } = summarise([
+    { trial: 0, outcome: 'ok', contract: [], path: lan },
+    { trial: 1, outcome: 'ok', contract: [], path: dht },
+    { trial: 2, outcome: 'ok', contract: [], path: lan }
+  ], { role: 'receiver', seed: 's' })
+  assert.deepEqual(summary.lan, [0, 2])
+  assert.ok(lines.some((l) => /^peer address: lan 2, private 1 .*lan = paired by LAN discovery/.test(l)), lines.join('\n'))
+  assert.ok(lines.some((l) => /^lan: 2 of the trials that paired went over the local network .*trial\(s\) 1, 3\)$/.test(l)), lines.join('\n'))
+})
+
 test('a trial that refused a second connection from the peer says so in its log line and its summary', () => {
   const connection = { relayed: false, remoteKind: 'public', rttMs: 60, mtu: 1200, retransmits: 0, rtoCount: 0, fastRecoveries: 0, inflight: 0, packetsSent: 9, packetsReceived: 8, bytesSent: 10, bytesReceived: 7, duplicatesRefused: 0 }
   assert.equal(pathInfo(connection), ' path=public rtt=60ms retx=0 rto=0', 'nothing refused, nothing said')

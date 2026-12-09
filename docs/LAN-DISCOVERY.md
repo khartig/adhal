@@ -224,9 +224,10 @@ transport carries them.
   `connectionStats`. *Built:* `./lan.js` hands each connection to the
   same `onConnection` as Hyperswarm does. `watchForAnswer` skips a LAN
   connection, which has no UDX stream; it has its own 5 s deadline to
-  open its Noise session, and then the handshake deadline. **Gap:**
-  `connectionStats` returns null for a LAN connection, so a LAN drop's
-  final `--json` event has no `connection` counters yet.
+  open its Noise session, and then the handshake deadline.
+  `connectionStats` reports a LAN connection with `lan: true`, the
+  peer's address kind, and the TCP byte counts; the UDX counters, which
+  TCP does not expose, are null.
 - **The same peer over two paths.** With internet on one LAN, a sender
   can reach the receiver both through the beacon and through the DHT.
   `samePeer` recognizes the paired peer's second connection by its public
@@ -267,11 +268,12 @@ transport carries them.
 - **The CLIs.** `--no-lan` on both. The `not-anonymous` warning names
   the LAN as well as the DHT. `--json` reports which path paired, as an
   additive field ([`CLI-CONTRACT.md`](CLI-CONTRACT.md) to be updated),
-  and trial lines get the same. *Built,* except the trial lines:
+  and trial lines get the same. *Built:*
   `--no-lan`, `ADHAL_LAN` for tests (`off`, or `loopback:<port>`),
-  `start.lan`, `announced.path`, `paired.lan`, and the warnings
-  `lan-unavailable` and `lan-dials-capped`, in CLI-CONTRACT.md.
-  `tools/cli-trials.js` does not yet report the path.
+  `start.lan`, `announced.path`, `paired.lan`, `connection.lan`, and the
+  warnings `lan-unavailable` and `lan-dials-capped`, in CLI-CONTRACT.md.
+  `tools/cli-trials.js` writes `path=lan(<kind>)` on a trial that paired
+  over the LAN, and its summary has a `lan:` line counting them.
 
 ## 6. Gates
 
@@ -313,12 +315,16 @@ copy of the file, failed its test, and was taken out.
 
 | Gate | Test | Planted bug caught | Not shown yet |
 |---|---|---|---|
-| 1 | `gate 1:` captures every datagram of a whole drop: all ANNOUNCE or QUERY under the drop's tag, none containing the secret, code, nameplate, topic, either announce key, the hostname, or the user name. Plus the format and tag tests, and `conformance/vectors/lan.json`, rebuilt by the conformance suite's own code | (format tests) | "Two drops share nothing but constants" is not tested beyond their tags differing |
-| 2 | `gate 2:` a wrong secret over the LAN is `counted: true` with `ERR_PAKE_CONFIRMATION`, and is the 100th failure that burns a cap already holding 99 | | |
-| 3 | `gate 3:` 40 forged endpoints: exactly 4 dials open at once, exactly 16 in the drop, and `lan-dials-capped` once. The subnet check by unit test | no open-dial cap; no total cap | The subnet check on a real socket: loopback has one subnet |
-| 4 | `gate 4:` with `--no-lan`, even with `ADHAL_LAN` set, no datagram on the group on any interface, and the control without it | `--no-lan` ignored | That no listener is bound, beyond no beacon having named one |
-| 5 | `gate 5:` with no DHT, the code is ready in milliseconds on `path: lan` and a drop completes, in the engine and through the CLIs; with an interface that cannot be bound, a testnet drop completes and both sides say the LAN path is down | code waits for the DHT | A DHT whose announce fails outright while the LAN path is up: a closed bootstrap port resolves the announce, late, rather than failing it |
+| 1 | `gate 1:` captures every datagram of a whole drop: all ANNOUNCE or QUERY under the drop's tag, none containing the secret, code, nameplate, topic, either announce key, the hostname, or the user name. `gate 1: two drops` captures two drops' beacons: they share the magic, version, and type bytes and nothing else, tag and port included. Plus the format and tag tests, and `conformance/vectors/lan.json`, rebuilt by the conformance suite's own code | a fixed TCP port | |
+| 2 | `gate 2:` a wrong secret over the LAN is `counted: true` with `ERR_PAKE_CONFIRMATION`, and is the 100th failure that burns a cap already holding 99 | a LAN guess not counted | |
+| 3 | `gate 3:` 40 forged endpoints: exactly 4 dials open at once, exactly 16 in the drop, and `lan-dials-capped` once. `beaconEndpoint`, the one function the sender asks before dialing, by unit test: wrong tag, QUERY, off-subnet source, and the port taken from the beacon, not the source. `gate 3: ... on real sockets` sends from 127.0.0.2 to a sender whose interface is 127.0.0.1/32 | no open-dial cap; no total cap; no subnet check | The real-socket test is skipped on macOS, which has no 127.0.0.2 unless an alias is added; it runs on Linux, not yet seen to pass |
+| 4 | `gate 4:` with `--no-lan`, even with `ADHAL_LAN` set, a preload that records every `net.Server#listen`, `dgram.Socket#bind`, and `addMembership` in both CLIs records none, and no datagram reaches the group; the control without `--no-lan` records all three | `--no-lan` ignored; the receiver starting LAN despite `--no-lan` | |
+| 5 | `gate 5:` with no DHT, the code is ready in milliseconds on `path: lan` and a drop completes, in the engine and through the CLIs, and `connection.lan` says so; with an interface that cannot be bound, a testnet drop completes and both sides say the LAN path is down; with a DHT whose announce rejects outright, a LAN drop completes, and the control shows the same rejection ends a drop with no LAN path | the code waits for the DHT; a failed announce ends a LAN drop | A real loss of network, no route rather than a closed port: T1 |
 | 6 | `gate 6:` a real drop with both paths reaching the receiver before it pairs, nothing counted or declined; and three tests driving the sender's runs in a fixed order with in-memory connections | receiver declines its own peer; no hold; no release for a key that confirmed; held reservations released on failure | |
+
+Still open across the gates: whether multicast on loopback works on CI's
+Linux and macOS runners. Until a CI run shows it, these tests are known
+to pass only in `pnpm test` on a developer's machine.
 
 ## 7. Real-network trials, and what passes
 
@@ -343,6 +349,70 @@ each run is planned.
 - **T4, off.** T2's pair with `--no-lan` on both ends and a packet
   capture on each: no packet to the group.
 
+### T1, step by step
+
+Before the uplink goes:
+
+1. **The same commit on both machines**, committed, so that the run
+   header does not say the tree is dirty. `pnpm install` on both: it
+   needs the network, and `@hyperswarm/secret-stream` is new.
+2. **Clocks.** Trials run in wall-clock slots (135 s by default), and
+   with no internet there is no NTP. Let both sync while online and
+   compare them (`date -u` on each) just before the uplink goes. A few
+   seconds apart is fine; a trial `SKIPPED` for its slot means more.
+3. **The probe, online.** `node engine/scratch-lan-probe.js` on both
+   machines within a few seconds of each other (it listens for 20 s by
+   default). It exits 0 only when each machine reached the other both as
+   dialer and as listener. If it does not:
+   - on macOS, the first run may raise the Local Network prompt, for the
+     terminal app or for `node`; allow it and run again. Which process
+     it names is §8's open question: write down what it says;
+   - on macOS, the application firewall may ask whether `node` may
+     accept incoming connections: allow;
+   - on Linux, the firewall must let in UDP to port 16708 (the group)
+     and TCP from the LAN on any port, since the listener's port is
+     random per drop. Write down the rule added, in ENVIRONMENT.md;
+   - the probe's other hints: client isolation on the access point, or
+     a VPN whose interface took the route.
+4. **The file** each sends, `/tmp/test.bin`, is made by
+   `tools/cli-trials-run.sh` if it is missing.
+
+With the uplink removed (unplugged from the router's WAN port, so the
+LAN and its DHCP stay up):
+
+5. **The probe again**, offline, on both. It must exit 0 again.
+6. **The run.** On machine 1, with no `--start`, then the command it
+   prints on machine 2:
+
+   ```bash
+   tools/cli-trials-run.sh --machine 1 --config <name> -- --no-environment
+   ```
+
+   `--no-environment` because the environment probe uses the public
+   DHT; how it fails with no internet is not known, and its record would
+   say nothing about the LAN. ENVIRONMENT.md's network fields are then
+   filled in by hand: the router, the link each machine uses (Wi-Fi or
+   wired), each interface's address and netmask, and the firewall rules
+   added in step 3. The receiving CLI will report `ERR_NO_PEER` after its
+   join timeout on any trial the LAN path cannot pair; the DHT is not
+   there to rescue it.
+7. **What passes.** Both runs' summaries say `lan: 20 of the trials that
+   paired`, with every trial paired; each trial line shows
+   `path=lan(private)`. A failure is traced to a cause, from its log, or
+   T1 is not passed.
+
+Then the cable: the two machines joined by one Ethernet cable, Wi-Fi
+off, no DHCP server.
+
+8. **The addresses.** Wait a minute for each OS to give up on DHCP, then
+   record each wired interface's IPv4 address (`ifconfig`, `ip -4 addr`).
+   A 169.254.x.x address on both means IPv4 link-local works with no
+   configuration. If one has none, record that as found, before changing
+   anything: it is the data §8's IPv6 question waits on. Only then
+   configure link-local by hand, if needed, and say so in the record.
+9. **The probe**, then **a few drops** each way (`--trials 3`), with a
+   config name of its own. They pass with `path=lan(link-local)`.
+
 ## 8. Open questions
 
 - **macOS's Local Network privacy prompt.** Recent macOS asks before an
@@ -362,7 +432,20 @@ each run is planned.
   datagram sent to the group out of `en0` did not loop back to a socket
   in the same process, while one out of loopback did. It may be macOS's
   Local Network privacy dropping it silently, or loopback of multicast
-  on that interface; which it is, a two-machine run answers.
+  on that interface; which it is, a two-machine run answers. The send
+  raised no error. The only error seen, `EHOSTUNREACH`, came from a
+  socket bound to en0's address sending out of loopback, which the
+  build never does: it opens one send socket per interface, bound to
+  that interface's address. So a machine not hearing its own beacon
+  says nothing about whether the other machine hears it, and
+  `scratch-lan-probe.js` reports the two apart.
+- **Virtual machines' bridges.** On the same Mac, `lanInterfaces` also
+  chose `bridge100` (192.168.64.1/24), the bridge macOS creates for
+  local virtual machines. It is a private address on a real local
+  network, the one to the VMs, so the rule is doing what it says:
+  beacons go to the VMs too, and a VM running Adhal could pair. Whether
+  to skip bridges by name, as tunnels are, is to decide; T1 records
+  which interfaces each machine chose (the probe prints them).
 - **IPv6: not in v1 unless T1 or T2 shows a need** (decided
   2026-12-07). Almost every LAN, a phone hotspot with no uplink
   included, hands out IPv4 addresses, so IPv4 reaches the cases §1 is

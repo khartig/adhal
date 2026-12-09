@@ -224,7 +224,7 @@ escape it first**, as the human output does with `displayName`
 ### 3.5 `connection`
 
 What the transport saw on the paired connection, read from UDX's own
-counters when the drop ends. It is on `done`, and on `failed` once a peer
+counters when the drop ends, or from TCP's on a LAN connection. It is on `done`, and on `failed` once a peer
 paired. It is absent before pairing, so a failure that never reached a
 peer has none. It is for measuring a drop, as `tools/cli-trials.js` does
 ([`MEASURING-TRANSFER-RELIABILITY.md`](MEASURING-TRANSFER-RELIABILITY.md#through-the-clis-toolscli-trialsjs)),
@@ -232,15 +232,16 @@ and nothing in it changes what the drop's outcome means.
 
 | Field | Type | |
 | --- | --- | --- |
+| `lan` | boolean | Whether the connection came by LAN discovery, over TCP on the local network. When it did, `relayed` is false, `rttMs` through `packetsReceived` are null, since TCP does not expose them to the process, and `bytesSent` and `bytesReceived` are the TCP socket's. Added 2026-12-08. |
 | `relayed` | boolean or null | Whether the connection ended going through a relay. When it did, `remoteKind` is the relay's address kind, not the peer's. null if the engine could not tell. |
 | `remoteKind` | string or null | The kind of the peer's address: `public`, `private` (the same LAN, so not a punch across the internet), `cgnat`, `link-local`, or `loopback`. Never the address itself. |
-| `rttMs` | number | UDX's smoothed round-trip time. |
-| `mtu` | number | The path MTU UDX settled on, in bytes. |
-| `retransmits` | number | Packets sent again. |
-| `rtoCount` | number | Retransmission timeouts. Once the same data has timed out six times, UDX gives up, and a `failed` then carries `socketError` "connection timed out". |
-| `fastRecoveries` | number | Losses recovered without a timeout. |
-| `inflight` | number | Bytes sent and not yet acknowledged when the drop ended. Nonzero on a `failed` means the peer never acknowledged the last data sent. |
-| `packetsSent`, `packetsReceived` | number | Packets each way, this side's count. |
+| `rttMs` | number or null | UDX's smoothed round-trip time. |
+| `mtu` | number or null | The path MTU UDX settled on, in bytes. |
+| `retransmits` | number or null | Packets sent again. |
+| `rtoCount` | number or null | Retransmission timeouts. Once the same data has timed out six times, UDX gives up, and a `failed` then carries `socketError` "connection timed out". |
+| `fastRecoveries` | number or null | Losses recovered without a timeout. |
+| `inflight` | number or null | Bytes sent and not yet acknowledged when the drop ended. Nonzero on a `failed` means the peer never acknowledged the last data sent. |
+| `packetsSent`, `packetsReceived` | number or null | Packets each way, this side's count. |
 | `bytesSent`, `bytesReceived` | number | Bytes each way on the wire, framing and encryption included. |
 | `duplicatesRefused` | number | Second connections from the paired peer that this side closed to keep this one. Not a transport counter: Hyperswarm would otherwise have closed the drop's connection in their favor ([`PROTOCOL.md`](PROTOCOL.md), `keepHeldConnections`). Usually 0. Added 2026-11-27. |
 | `punchWaitMs` | number | How long, in milliseconds, this connection was held back because this side's own dial to the same peer was still punching, before the dial failed and this connection was kept. Not a transport counter: Hyperswarm would otherwise have closed this connection in favor of that dial ([`PROTOCOL.md`](PROTOCOL.md), `waitForOwnPunch`). Usually 0. Added 2026-11-29. |
