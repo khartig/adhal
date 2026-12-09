@@ -234,6 +234,7 @@ node -e 'const ev = require("fs").readFileSync(process.argv[1], "utf8").trim().s
 | `ADHAL_JOIN_TIMEOUT` | How long to wait for a peer, in ms. Defaults: 30,000 for the receiver, 120,000 for the sender. `0` waits forever |
 | `ADHAL_REFRESH_INTERVAL` | How often to re-run the DHT lookup, in ms (default 4,000) |
 | `ADHAL_BOOTSTRAP` | A JSON array of DHT bootstrap nodes, so a CLI can join a local testnet instead of the public DHT. The tests use it |
+| `ADHAL_LAN` | `off` turns LAN discovery off, as `--no-lan` does. `loopback:<port>` runs it on 127.0.0.1 only, on that group port rather than 16708, so a test's drops meet each other and never a real one. The testnet CLI tests set `off`, since they test the DHT and relay paths; `cli/test/lan-cli.test.js` sets `loopback:` |
 | `ADHAL_NO_PROGRESS=1` | No progress bar |
 | `ADHAL_MAX_SIZE` | The largest transfer the receiver accepts, in bytes. `0` means no limit |
 

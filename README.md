@@ -75,8 +75,10 @@ What to know before using it:
   required CI leg. Some of the filesystem defenses fall back to weaker,
   racy checks there (Q-07).
 
-Not built yet: LAN discovery, designed in
-[`docs/LAN-DISCOVERY.md`](docs/LAN-DISCOVERY.md). The optional relay, `--relay=<key>`,
+Not released yet: LAN discovery, which finds the peer on the local
+network with no DHT needed. It is built on main and its gates hold on one
+machine; real-network trials come before a release claims it
+([`docs/LAN-DISCOVERY.md`](docs/LAN-DISCOVERY.md)). The optional relay, `--relay=<key>`,
 connects through a relay you name when a direct connection fails. It
 left experimental on 2026-12-05: all six of its merge gates are met
 ([`THREAT-MODEL.md`](docs/THREAT-MODEL.md) §8), and with both NATs

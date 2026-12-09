@@ -381,8 +381,11 @@ The order from here:
    [`@ad-hal/engine`](https://www.npmjs.com/package/@ad-hal/engine).
 4. **Now: LAN discovery.** Its design, constraints, gates, and trial
    pass criteria are in [`LAN-DISCOVERY.md`](LAN-DISCOVERY.md), accepted
-   on 2026-12-07, and its threat model is THREAT-MODEL §9. Next is the
-   code, against its six gates. Decided on 2026-12-07: on by default, in
+   on 2026-12-07, and its threat model is THREAT-MODEL §9. Built on
+   2026-12-08 in the engine and both CLIs, with its six gates holding on
+   one machine (LAN-DISCOVERY §6). Next: the real-network trials T1 to
+   T4 (LAN-DISCOVERY §7), and the gaps §6 there names, before a release
+   claims it. Decided on 2026-12-07: on by default, in
    parallel with the DHT, with `--no-lan`; Adhal's own UDP multicast
    beacon rather than mDNS; specified additively and versioned on its
    own, so `v2-final` stands.

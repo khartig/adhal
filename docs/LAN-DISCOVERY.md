@@ -1,6 +1,10 @@
 # LAN discovery: design, constraints, and gates
 
-**Status: design accepted, 2026-12-07. Nothing here is built.** This is
+**Status: design accepted 2026-12-07; built on 2026-12-08, in the engine
+(`engine/src/lan.js`, `acceptOnce` and `connectOnce` in
+`engine/src/swarm.js`) and both CLIs. Not released, and not yet run on a
+real network: the gates hold on one machine (§6, "Where the gates
+stand"), and the trials in §7 come next.** This is
 Stage 3's second step ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md)
 §8). As with the relay, the constraints come before the code (§3 there).
 The decisions below were made on 2026-12-07. Everything marked
@@ -82,7 +86,10 @@ These are the LAN counterpart of THREAT-MODEL §8's frozen constraints.
   machine: make it connect to another host on the network, such as a
   router's admin page or a printer, or open thousands of connections.
   So the sender dials only the beacon's UDP source address, and only
-  when it is on the subnet of the interface the beacon arrived on. The
+  when it is on the subnet of one of the interfaces the sender uses.
+  (Not "the interface it arrived on": Node does not report which
+  interface a datagram came in on, so the check is against all of them.)
+  The
   port is the only thing a beacon says. LAN dials are capped: 16 per
   drop, 4 at once (§4, "Dialing"). A sender writes nothing to a LAN
   candidate beyond the Noise handshake before the receiver's HELLO. The
@@ -191,7 +198,8 @@ framing, which hyperdht already requires of it.
 
 ## 5. How it fits the engine
 
-What exists, and what is missing.
+As designed on 2026-12-07, with what the build on 2026-12-08 did about
+each item.
 
 **Exists.** `stream-handshake.js` runs the v2 handshake over any stream
 the caller has connected. The loopback CLIs and the conformance suite
@@ -199,7 +207,7 @@ already run it over plain TCP, which is PROTOCOL §3.3's claim made
 concrete. The AEAD channel, the transfer, and resume do not know which
 transport carries them.
 
-**Missing:**
+**Was missing, and now built:**
 
 - **A beacon module** (`engine/src/lan.js`, say): it chooses interfaces,
   opens the multicast socket, sends and parses ANNOUNCE and QUERY, and
@@ -213,7 +221,12 @@ transport carries them.
   shared by construction rather than by care. Two parts are UDX-specific
   today and need a TCP counterpart or an explicit skip:
   `watchForAnswer`, which reads `rawStream.packetsReceived`, and
-  `connectionStats`.
+  `connectionStats`. *Built:* `./lan.js` hands each connection to the
+  same `onConnection` as Hyperswarm does. `watchForAnswer` skips a LAN
+  connection, which has no UDX stream; it has its own 5 s deadline to
+  open its Noise session, and then the handshake deadline. **Gap:**
+  `connectionStats` returns null for a LAN connection, so a LAN drop's
+  final `--json` event has no `connection` counters yet.
 - **The same peer over two paths.** With internet on one LAN, a sender
   can reach the receiver both through the beacon and through the DHT.
   `samePeer` recognizes the paired peer's second connection by its public
@@ -221,7 +234,19 @@ transport carries them.
   second connection is recognized whichever path it took, and the sender
   is not told `ERR_DROP_TAKEN` by its own peer. That reuse adds no
   linkage, since the keypair lasts only for the drop. A test makes both
-  paths connect on purpose. This is why secret-stream is proposed over
+  paths connect on purpose. *Built, with one thing the design missed.*
+  Before pairing, the two connections each run a handshake. The
+  receiver pairs on the first REPLY that verifies and, until now, sent
+  CONFIRM and `ERR_DROP_TAKEN` on the other. The sender pairs on the
+  first CONFIRM to reach it, and with two paths' different latencies
+  that could be the other socket, which would break the drop. So the
+  receiver now closes a late run from the paired peer's key without a
+  word. The sender then sees a REPLY go unanswered, which would count
+  as a guess, so it holds that reservation while another run from the
+  same key is under way: released when one confirms, counted when the
+  key's last run fails. Releasing on the mere existence of another run
+  would give a guesser free guesses; holding keeps every reservation in
+  the cap. This is why secret-stream is proposed over
   plain TCP; the other reason is THREAT-MODEL §3.3, which says the
   transport is Noise-encrypted underneath the sealed channel, and would
   otherwise need a LAN exception.
@@ -235,11 +260,18 @@ transport carries them.
   soon as the first beacon is sent or the announce flushes, whichever is
   first, and a line says which paths are up. A real loss of network, with
   no route rather than a closed local port, may behave differently
-  (**to verify**).
+  (**to verify**). *Built:* `announced` carries `path`, `lan` or `dht`.
+  Building it found one more delay: with no DHT, destroying the swarm
+  at the end waited about 6 s to unannounce. The CLIs now wait at most
+  2 s for that and then force it (`destroySwarm`).
 - **The CLIs.** `--no-lan` on both. The `not-anonymous` warning names
   the LAN as well as the DHT. `--json` reports which path paired, as an
   additive field ([`CLI-CONTRACT.md`](CLI-CONTRACT.md) to be updated),
-  and trial lines get the same.
+  and trial lines get the same. *Built,* except the trial lines:
+  `--no-lan`, `ADHAL_LAN` for tests (`off`, or `loopback:<port>`),
+  `start.lan`, `announced.path`, `paired.lan`, and the warnings
+  `lan-unavailable` and `lan-dials-capped`, in CLI-CONTRACT.md.
+  `tools/cli-trials.js` does not yet report the path.
 
 ## 6. Gates
 
@@ -273,6 +305,21 @@ Whether multicast works on loopback on CI's Linux and macOS runners, so
 that these can run there, is **to verify**. If it does not, the gates
 that need it run in `pnpm test` locally and are named as such.
 
+### Where the gates stand (2026-12-08)
+
+On one Mac, over multicast on loopback, in `cli/test/lan.test.js` and
+`cli/test/lan-cli.test.js`. Each named planted bug was put in from a
+copy of the file, failed its test, and was taken out.
+
+| Gate | Test | Planted bug caught | Not shown yet |
+|---|---|---|---|
+| 1 | `gate 1:` captures every datagram of a whole drop: all ANNOUNCE or QUERY under the drop's tag, none containing the secret, code, nameplate, topic, either announce key, the hostname, or the user name. Plus the format and tag tests, and `conformance/vectors/lan.json`, rebuilt by the conformance suite's own code | (format tests) | "Two drops share nothing but constants" is not tested beyond their tags differing |
+| 2 | `gate 2:` a wrong secret over the LAN is `counted: true` with `ERR_PAKE_CONFIRMATION`, and is the 100th failure that burns a cap already holding 99 | | |
+| 3 | `gate 3:` 40 forged endpoints: exactly 4 dials open at once, exactly 16 in the drop, and `lan-dials-capped` once. The subnet check by unit test | no open-dial cap; no total cap | The subnet check on a real socket: loopback has one subnet |
+| 4 | `gate 4:` with `--no-lan`, even with `ADHAL_LAN` set, no datagram on the group on any interface, and the control without it | `--no-lan` ignored | That no listener is bound, beyond no beacon having named one |
+| 5 | `gate 5:` with no DHT, the code is ready in milliseconds on `path: lan` and a drop completes, in the engine and through the CLIs; with an interface that cannot be bound, a testnet drop completes and both sides say the LAN path is down | code waits for the DHT | A DHT whose announce fails outright while the LAN path is up: a closed bootstrap port resolves the announce, late, rather than failing it |
+| 6 | `gate 6:` a real drop with both paths reaching the receiver before it pairs, nothing counted or declined; and three tests driving the sender's runs in a fixed order with in-memory connections | receiver declines its own peer; no hold; no release for a key that confirmed; held reservations released on failure | |
+
 ## 7. Real-network trials, and what passes
 
 Each with `tools/cli-trials.js`, its ENVIRONMENT.md recording the
@@ -304,10 +351,18 @@ each run is planned.
   on the Mac used for trials. If it does, the first drop may stall on a
   dialog, and the CLI should say so.
 - **Which interfaces.** Every up, non-loopback interface with a private
-  IPv4 address is the starting point. A VPN's tunnel interface may carry
-  a private address onto a network that is not local. Whether to skip
-  point-to-point and tunnel interfaces is to decide, and to test with the
-  VPN setups the relay trials used.
+  or link-local IPv4 address. A VPN's tunnel interface may carry a
+  private address onto a network that is not local, so the build skips
+  interfaces named like tunnels (`utun`, `tun`, `tap`, `wg`, `ppp`,
+  `ipsec`, `gif`, `stf`, `zt`, `tailscale`; `lanInterfaces` in
+  `engine/src/lan.js`). Settled conservatively on 2026-12-08, and to
+  test with the VPN setups the relay trials used. A name is a heuristic:
+  a tunnel named otherwise is still used.
+- **Multicast on a real interface of this Mac.** On 2026-12-08 a
+  datagram sent to the group out of `en0` did not loop back to a socket
+  in the same process, while one out of loopback did. It may be macOS's
+  Local Network privacy dropping it silently, or loopback of multicast
+  on that interface; which it is, a two-machine run answers.
 - **IPv6: not in v1 unless T1 or T2 shows a need** (decided
   2026-12-07). Almost every LAN, a phone hotspot with no uplink
   included, hands out IPv4 addresses, so IPv4 reaches the cases §1 is

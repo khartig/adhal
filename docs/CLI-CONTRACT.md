@@ -158,14 +158,14 @@ within one drop and nothing beyond it.
 
 | Event | Side | Fields | When |
 | --- | --- | --- | --- |
-| `start` | both | `version` (the CLI's), `time` (ISO 8601, UTC), `joinTimeout`, `refreshInterval` (ms), `stdout` (receive), `stream` (send), `relay` (whether `--relay=` was given; never the key), `refusePeerRelay` (whether `--refuse-peer-relay` was given) | First, once the arguments, the environment, and the code are accepted. A `failed` for one of those comes alone. |
+| `start` | both | `version` (the CLI's), `time` (ISO 8601, UTC), `joinTimeout`, `refreshInterval` (ms), `stdout` (receive), `stream` (send), `relay` (whether `--relay=` was given; never the key), `refusePeerRelay` (whether `--refuse-peer-relay` was given), `lan` (whether LAN discovery is on: false with `--no-lan` or `ADHAL_LAN=off`) | First, once the arguments, the environment, and the code are accepted. A `failed` for one of those comes alone. |
 | `code` | receive | `code`, `payload` (the QR payload) | Generated codes only, after `announced`. See the note below. |
-| `announced` | receive | | The topic is announced and the code may be shown. |
+| `announced` | receive | `path`: `lan` or `dht` | The drop can be found and the code may be shown: on the local network, once the first beacon is out, or on the DHT, once the announce has flushed, whichever is first. Once per drop ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)). |
 | `candidate` | both | `peer` | A connection began the handshake. |
 | `candidate-dropped` | both | `peer`, `code` (or null), `counted` (boolean), `paired` (boolean) | A candidate failed. `code` is a per-candidate code (`ERR_PAKE_CONFIRMATION`, `ERR_SID_REUSED`, `ERR_REPLY_UNANSWERED`, or a handshake failure), or null for a connection that closed with no error; `counted` is whether it counts toward the attempt cap, as the engine decided it. After `paired`, only counted failures are reported. |
 | `drop-taken` | both | `peer` | A second peer proved the code after this side paired, and was told the drop is taken. |
 | `warning` | both | `kind`, `message` | See §3.3. |
-| `paired` | both | `peer`, `relayed` (boolean) | The handshake completed with this peer. `relayed` is whether the connection goes through a relay as it pairs, whichever side chose the relay. hyperdht can move it onto a direct path later; `connection.relayed` on the final event says where it ended. |
+| `paired` | both | `peer`, `relayed` (boolean), `lan` (boolean) | The handshake completed with this peer. `lan` is whether it paired over the local network. `relayed` is whether the connection goes through a relay as it pairs, whichever side chose the relay. hyperdht can move it onto a direct path later; `connection.relayed` on the final event says where it ended. |
 | `offer` | receive | `name`, `declaredName`, `size` (number or null), `sha256` (or null), `partial`, `risk` (string or null) | An offer passed the engine's checks and is about to be answered. |
 | `accepted` | both | `resumeFrom` | The offer was accepted, and the file starts moving. |
 | `progress` | both | `bytes`, `total` (number or null) | At most every 250 ms, plus one at the end. The count varies run to run: do not count them. |
@@ -195,7 +195,7 @@ code: a wrapper should show it and not store it.
 
 | `kind` | Today's line |
 | --- | --- |
-| `not-anonymous` | `note: not anonymous: ...` (Q-09), always, at start |
+| `not-anonymous` | `note: not anonymous: ...` (Q-09), always, at start. With LAN discovery on, the message adds the local network ([`THREAT-MODEL.md`](THREAT-MODEL.md) §9.1) |
 | `risky-name` | `WARNING: "x.pdf.exe" is a program ...` (`cli/src/consent.js`) |
 | `contention` | The pattern lines in `cli/src/contention.js` (Q-04), with `failed`, `silent`, and `keys` as numbers |
 | `check-then-rename` | The no-hard-links note (Q-19) |
@@ -204,6 +204,8 @@ code: a wrapper should show it and not store it.
 | `holepunch-failed` | The note that a peer was found but the hole punch to it failed, for any reason but the one above. Once per drop. Without `--relay=`, it says a relay can connect the pair and how to give one. With it, it says the relay is being tried. The drop goes on waiting. |
 | `peer-relay-refused` | With `--refuse-peer-relay`: the note that a peer asked to connect through a relay it chose, and was refused. Once per drop. The drop goes on waiting for a direct connection, which may never come. |
 | `relay-attempts-capped` | With `--relay=`: the note that the drop has dialed its relay the most times one drop does (32, `MAX_RELAY_ATTEMPTS` in `engine/src/swarm.js`) and will not dial it again, with `relayAttempts`, the number made. Once per drop. The drop goes on waiting for a direct connection, or one through a relay the peer names. |
+| `lan-unavailable` | LAN discovery could not start (no local network interface, or a socket refused), and why. Once per drop. The drop goes on over the DHT. |
+| `lan-dials-capped` | Send only: the note that the drop has dialed the local network addresses beacons named the most times one drop does (16, `MAX_LAN_DIALS` in `engine/src/lan.js`), with `lanDials`, and ignores further beacons for its code. Once per drop. Forged beacons can cause it. The drop goes on over the DHT. |
 
 New kinds may be added (§5). A consumer that does not know a kind should
 show its `message`.

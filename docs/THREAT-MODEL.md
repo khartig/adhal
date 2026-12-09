@@ -117,12 +117,12 @@ not worth doing on speculation, because the 4 s value was arrived at by
 measurement: any back-off has to be measured as not costing reliability,
 which is W14's kind of run.
 
-### 3.5 To everyone on the local network (planned)
+### 3.5 To everyone on the local network
 
-LAN discovery is designed but not built
-([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md), accepted 2026-12-07). It will
-be on by default, so once it ships a drop is visible on the local
-network whichever path pairs it. What that exposes, and to whom, is §9.
+LAN discovery ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)) is built on main
+since 2026-12-08, and not in a release yet. It is on by default, so a
+drop is visible on the local network whichever path pairs it. What that
+exposes, and to whom, is §9.
 
 ---
 
@@ -589,10 +589,10 @@ relay. Adhal still depends on no particular relay.
 
 ## 9. The LAN boundary
 
-**Planned, not built.** The design was accepted on 2026-12-07
-([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)). None of the gates below is met,
-because there is no code yet, and the LAN path is outside what any
-release claims until all of them are. As with the relay (§8), the
+**Built on 2026-12-08, not released.** The design was accepted on
+2026-12-07 ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)). The gates below hold
+on one machine (§9.4), and the LAN path is outside what any release
+claims until they do on a real network too. As with the relay (§8), the
 constraints are written down before the code, because the LAN is the
 easiest place to give back what §4 protects: a beacon that carried a
 device name would make every drop from one machine recognizable to
@@ -676,7 +676,9 @@ no LAN socket and sends no packet (gate 4).
   the addresses it beacons from, never on every address, so the
   listener is not offered on a public interface. A connection to it is a
   candidate like any DHT one: the same handshake deadline, backoff, and
-  counting (§5.4).
+  counting (§5.4). It holds at most 32 LAN connections at once, each
+  given 5 s to open its Noise session, so a flood costs descriptors only
+  up to that, and denies the LAN path, as above.
 
 ### 9.3 The invariant, unchanged
 
@@ -690,8 +692,10 @@ DHT, and never put in a beacon.
 ### 9.4 Merge gates
 
 LAN-DISCOVERY §6 has them in full, each with the test that shows it and
-a planted bug that must fail that test. In short, all **not met** (not
-built):
+a planted bug that must fail that test. In short, all **met on one
+machine** (2026-12-08, over multicast on loopback; LAN-DISCOVERY §6,
+"Where the gates stand", says what each test shows and what it does
+not), and none yet on a real network:
 
 1. The beacon carries only its fields: the tag, a port, and constants.
 2. One attempt cap for the LAN and the DHT together.
