@@ -1478,7 +1478,10 @@ different adversary, and §12.3 says what it can do.
    nothing above depends on them (§3.3). Availability does, and is not
    claimed.
 8. **Windows is not supported for security purposes** (Q-07). It has no
-   `O_NOFOLLOW`, and two defenses fall back to checks that race.
+   `O_NOFOLLOW`, and its `O_EXCL` follows a dangling symlink. Checks
+   before and after the open stand in for both, and one race remains: a
+   link swapped in during a fresh open can create an empty file where it
+   points ([`THREAT-MODEL.md`](THREAT-MODEL.md) §10).
 
 ### 12.4 What the claims rest on
 

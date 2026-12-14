@@ -309,7 +309,7 @@ and is covered by tests in `cli/test/hardening.test.js`.
 | Attack | Before | Now |
 | --- | --- | --- |
 | Overwrite `~/.zshrc`, `package.json`, `id_rsa` | `fs.rename` overwrote; output dir defaults to `process.cwd()` | Never replaces a file it did not create; lands `name (1)` instead. `--replace` opts back in |
-| Redirect the write via a planted `<name>.part` symlink | `createWriteStream` followed it | Partial opened `O_CREAT\|O_EXCL`, which refuses symlinks |
+| Redirect the write via a planted `<name>.part` symlink | `createWriteStream` followed it | Any entry at the name, a dangling link included, makes it taken; the partial is opened `O_CREAT\|O_EXCL`; and after the open the name must be the file the handle holds. On POSIX `O_EXCL` alone refuses symlinks. On Windows it follows a dangling one and creates its target (measured in CI), which is why the checks around it exist |
 | Forge a log line, clear the terminal, spoof a filename with RLO | Names printed and written raw | Control and bidi characters refused; everything printed through `displayName()` |
 | NTFS alternate data stream (`foo:stream`) | Written as given | `<>:"\|?*` transformed, on every platform |
 | Invisible trailing dot/space (`a.exe. ` vs `a.exe`) | Written as given | Stripped |
@@ -328,7 +328,9 @@ a directory other things can write to, so it is not trusted:
 
 - It is reopened with `O_NOFOLLOW`, so a planted symlink fails to open
   rather than redirecting the write (`O_EXCL` gives a fresh partial the
-  same protection).
+  same protection on POSIX). Where there is no `O_NOFOLLOW`, an `lstat`
+  before the open and a check after it, that the name is the file the
+  handle holds, refuse the link before anything is read or written.
 - It must have exactly one link, because a planted hard link to a file
   elsewhere on the volume is a regular file and only its link count gives
   it away.
@@ -717,10 +719,14 @@ As of W16. Each one names the work item that would close it, or says why
 it stays open.
 
 - **Windows is not supported for security purposes** (Q-07, until Stage
-  3). It has no `O_NOFOLLOW`, so reopening a partial falls back to an
-  `lstat`, which races. Its `link`-based publish and its signal handling
-  have not been exercised on a real Windows machine, and CI runs it
-  advisory-only.
+  3). It has no `O_NOFOLLOW`, and its `O_EXCL` follows a dangling
+  symlink. Checks before and after each open of a partial refuse a
+  planted link before a byte is written, but one race is left: a link
+  swapped in during a fresh open can still create an empty file where it
+  points. Exploiting it takes write access to the output directory and
+  the right to create symlinks, which Windows reserves for elevated
+  shells and Developer Mode. Its signal handling has not been exercised
+  on a real Windows machine, and CI runs it advisory-only.
 - **No independent review** of the cryptographic composition (Q-05). It
   comes after the wire format is frozen (W17), against the claims in
   [`PROTOCOL.md`](PROTOCOL.md) §12. The review that produced W15 was

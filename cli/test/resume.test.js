@@ -811,6 +811,31 @@ test('a .part that becomes a symlink after it was checked is still never followe
   assert.equal(await fs.promises.readFile(target, 'utf8'), 'ssh-ed25519 AAAA the real key\n', 'the link target is untouched')
 })
 
+// The same race as Windows sees it, on every platform. There is no
+// O_NOFOLLOW there, so the open follows a link swapped in after the
+// lstat; masking the flag out of the open reproduces that here. The
+// lstat before the open (Windows only in the engine, called without
+// options) is made to lose the race; the one after it, heldAtPath's, is
+// told the truth. Without that second check the link's target was
+// adopted as the partial and overwritten with the sender's bytes.
+test('with O_NOFOLLOW masked, as on Windows, a .part swapped for a symlink after the lstat is caught after the open', { skip: cannotLink('symlink') }, async (t) => {
+  const { dir, sourcePath, outputDir, body, partPath } = await fixture(t, 'resume-symlink-race-masked', 64 * 1024)
+  const target = path.join(dir, 'authorized_keys')
+  await fs.promises.writeFile(target, 'ssh-ed25519 AAAA the real key\n')
+  await fs.promises.symlink(target, partPath)
+  const realLstat = fs.promises.lstat
+  const realOpen = fs.promises.open
+  t.mock.method(fs.promises, 'lstat', (/** @type {any} */ p, /** @type {any} */ options) => realLstat(p === partPath && !options ? target : p, options))
+  t.mock.method(fs.promises, 'open', (/** @type {any} */ p, /** @type {any} */ flags, /** @type {any[]} */ ...rest) =>
+    realOpen(p, typeof flags === 'number' ? flags & ~(fs.constants.O_NOFOLLOW || 0) : flags, ...rest))
+
+  const received = await drop(sourcePath, outputDir).received
+  assert.equal(received.ok, true, received.error && received.error.message)
+  assert.equal(received.value.resumedFrom, 0, 'the link is not resumed')
+  assertSameBytes(await fs.promises.readFile(received.value.path), body)
+  assert.equal(await fs.promises.readFile(target, 'utf8'), 'ssh-ed25519 AAAA the real key\n', 'the link target is untouched')
+})
+
 test('a partial that holds every byte is published with nothing sent, whatever its length', async (t) => {
   // The re-hash reads the partial a boundary at a time, so its last read
   // is as short as the file's length past the last boundary -- one byte,

@@ -322,6 +322,43 @@ test('a pre-planted dangling .part symlink cannot create the file it names', { s
   assert.deepEqual(await fs.promises.readFile(outcome.value.path), body, story)
 })
 
+// The race the before-open lstat cannot see, on every platform: the
+// dangling link arrives after the lstat and before the open. The lstat is
+// made to lose that race, and the open is made to do what Windows'
+// CREATE_NEW does with a link -- follow it and create its target -- which
+// is what CI measured there. The check after the open must then refuse
+// before a byte is written: the target exists, empty, and the receive
+// fails with ELOOP rather than reporting success.
+test('a dangling .part symlink swapped in after the lstat is refused after the open, with nothing written', { skip: cannotLink('symlink') }, async (t) => {
+  const root = await tmpDir(t, 'harden-dangling-race')
+  const outputDir = path.join(root, 'downloads')
+  await fs.promises.mkdir(outputDir)
+  const startup = path.join(root, 'startup')
+  await fs.promises.mkdir(startup)
+  const planted = path.join(startup, 'evil.bat')
+  const partPath = path.join(outputDir, 'loot.bin.part')
+  await fs.promises.symlink(planted, partPath, 'file')
+  const realLstat = fs.promises.lstat
+  const realOpen = fs.promises.open
+  t.mock.method(fs.promises, 'lstat', (/** @type {any} */ p, /** @type {any} */ options) => {
+    if (p === partPath && !options) return Promise.reject(Object.assign(new Error('ENOENT (the race, lost)'), { code: 'ENOENT' }))
+    return realLstat(p, options)
+  })
+  t.mock.method(fs.promises, 'open', (/** @type {any} */ p, /** @type {any} */ flags, /** @type {any[]} */ ...rest) =>
+    realOpen(p === partPath && flags === 'wx' ? planted : p, flags, ...rest))
+
+  const body = Buffer.from('redirected payload')
+  const outcome = await offer(outputDir, manifestFor(body, { name: 'loot.bin' }), body).received.then(
+    (value) => ({ value, error: null }),
+    (error) => ({ value: null, error })
+  )
+
+  assert.ok(outcome.error, `the receive must not succeed: ${outcome.value && outcome.value.path}`)
+  assert.equal(outcome.error.code, 'ELOOP', outcome.error.message)
+  assert.equal((await fs.promises.stat(planted)).size, 0, 'nothing written where the link points')
+  assert.equal((await realLstat(partPath)).isSymbolicLink(), true, 'and the link is not ours to remove')
+})
+
 // --- sizes ----------------------------------------------------------------
 
 test('an absurd declared size is refused by default, without the caller naming a limit', async (t) => {

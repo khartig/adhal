@@ -1379,11 +1379,53 @@ async function publish (partPath, outputPath, { replace = false }) {
 }
 
 /**
+ * Whether the path names, without following any link, the very file the
+ * handle has open. The check after an open that could have followed a
+ * link: a symlink at the path, or a different file there than the one
+ * held, means the open went somewhere other than the output directory.
+ * File ids are compared as bigints, because NTFS file ids are 64-bit and a
+ * Number would round two of them into one. A path that has vanished is
+ * not the file either.
+ * @param {fs.promises.FileHandle} handle
+ * @param {string} filePath
+ */
+async function heldAtPath (handle, filePath) {
+  try {
+    const [held, there] = await Promise.all([handle.stat({ bigint: true }), fs.promises.lstat(filePath, { bigint: true })])
+    return there.isFile() && held.ino === there.ino && held.dev === there.dev
+  } catch {
+    return false
+  }
+}
+
+/**
  * Opens the partial exclusively. O_EXCL is doing two jobs: it refuses to
  * reuse a `.part` left by another live receiver, and -- the reason it is
- * not merely tidy -- open(O_CREAT|O_EXCL) refuses to follow a symlink, so
- * a pre-planted `<name>.part` pointing at ~/.ssh/authorized_keys cannot
- * turn "write into the output directory" into "write anywhere".
+ * not merely tidy -- on POSIX open(O_CREAT|O_EXCL) refuses to follow a
+ * symlink, so a pre-planted `<name>.part` pointing at
+ * ~/.ssh/authorized_keys cannot turn "write into the output directory"
+ * into "write anywhere".
+ *
+ * ON WINDOWS O_EXCL DOES NOT REFUSE A DANGLING LINK. libuv opens 'wx' as
+ * CreateFile(CREATE_NEW) without FILE_FLAG_OPEN_REPARSE_POINT, which Node
+ * gives no way to ask for, so a `.part` symlink to a file that does not
+ * exist yet is followed and that file created -- measured on the CI
+ * Windows runner (cli/test/hardening.test.js, the dangling-link test),
+ * where a planted link to `startup/evil.bat` created it and the receive
+ * reported success. A link to a file that exists is refused there as
+ * here. So two checks around the open, on every platform:
+ *
+ *   - before: anything at all at the name, a dangling link included, makes
+ *     it taken. lstat sees the link itself. This stops a link that was
+ *     planted ahead of time, which is the attack the predictable `.part`
+ *     name invites.
+ *   - after, before a byte is written: the name must be the file the
+ *     handle holds (heldAtPath). This catches a link swapped in between
+ *     the two. On Windows that open has already created the file the
+ *     link named -- empty, and it stays empty: the receive is refused with
+ *     ELOOP, the code O_NOFOLLOW gives on POSIX, and nothing is written.
+ *     Removing that file would mean resolving the attacker's link again,
+ *     so it is left, and the error names it.
  *
  * A crashed receiver leaves a `.part` behind, and with O_EXCL a plain
  * retry would then fail forever -- so a taken name is suffixed rather
@@ -1398,12 +1440,25 @@ async function publish (partPath, outputPath, { replace = false }) {
 async function openPartial (outputPath) {
   for (let n = 0; n <= MAX_SUFFIX_ATTEMPTS; n++) {
     const partPath = n === 0 ? `${outputPath}.part` : `${outputPath}.part.${n}`
+    try {
+      await fs.promises.lstat(partPath)
+      continue // taken, by a file, a directory, or a link of either kind
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err
+    }
     let handle
     try {
       handle = await fs.promises.open(partPath, 'wx')
     } catch (err) {
       if (err.code === 'EEXIST') continue
       throw err
+    }
+    if (!(await heldAtPath(handle, partPath))) {
+      await handle.close().catch(() => {})
+      throw Object.assign(
+        new Error(`refusing to write the partial: ${JSON.stringify(partPath)} became a link, or another file, while it was opened; if it was a link, an empty file may have been created where it pointed`),
+        { code: 'ELOOP', partPath }
+      )
     }
     // The handle's own stream, not `createWriteStream(path)`: reopening
     // by path would discard the exclusive open we just won and race the
@@ -1454,9 +1509,14 @@ async function openPartial (outputPath) {
  * `.part`, reused and truncated rather than left beside a fresh `.part.1`
  * that no later offer would look for.
  *
- * Windows has no O_NOFOLLOW, and there an lstat on the path is the
- * fallback: racy against another process, and still right about a link
- * that was already sitting there.
+ * Windows has no O_NOFOLLOW. There an lstat before the open stops a link
+ * that was already sitting there, and heldAtPath after it catches one
+ * swapped in between: the open has followed it, but nothing has been
+ * read, truncated, or written yet, and the partial is simply not resumed.
+ * Without that second check the swapped-in link's target was adopted as
+ * the partial, truncated, and overwritten with the sender's bytes
+ * (simulated on macOS by masking O_NOFOLLOW; resume.test.js pins it). A
+ * hard link swapped in instead has a second link and fails nlink below.
  *
  * @param {string} outputPath
  * @param {number} size the offer's declared size
@@ -1473,6 +1533,10 @@ async function reopenPartial (outputPath, size) {
     return null
   }
   try {
+    if (!(await heldAtPath(handle, partPath))) {
+      await handle.close()
+      return null
+    }
     const stat = await handle.stat()
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > size) {
       await handle.close()
