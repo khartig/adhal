@@ -142,18 +142,21 @@ jobs:
       # The sub-10s tier first. It needs no network and no DHT, so when it
       # fails the full run below is not worth waiting for.
       #
-      # The variable is set here rather than run via the `test:fast`
-      # script, because `ADHAL_FAST=1 pnpm ...` is POSIX shell syntax and
-      # this job also runs on Windows under pwsh. Actions' `env:` is the
-      # one form all three runners agree on.
+      # Through the `test:fast` script on purpose. `ADHAL_FAST=1 pnpm ...`
+      # is POSIX shell syntax, which cmd cannot run; `shellEmulator` in
+      # pnpm-workspace.yaml is what makes it work on Windows, and this step
+      # is where that claim gets checked. (It used to set ADHAL_FAST with
+      # Actions' `env:` instead, which worked everywhere but left the
+      # script that developers run untested on Windows.)
       - name: fast tier
-        run: pnpm test
-        env:
-          ADHAL_FAST: '1'
+        run: pnpm test:fast
 
       # The full suite, including the hyperdht testnet tests. These spin up
       # real DHT nodes on loopback; they are the slow part and the reason
-      # the fast tier exists.
+      # the fast tier exists. `--no-bail` in the root `test` script means a
+      # failure in the CLI package no longer keeps the conformance package
+      # from running, which until now meant conformance had never run on
+      # Windows.
       - name: full suite
         run: pnpm test
         timeout-minutes: 15

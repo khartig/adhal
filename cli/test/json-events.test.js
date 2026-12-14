@@ -22,6 +22,7 @@ const { Writable } = require('node:stream')
 const { createEventStream, connectionField, failureCode, PROGRESS_MS, SCHEMA_VERSION } = require('../src/events')
 const { createConsent } = require('../src/consent')
 const { slow } = require('../test-helpers/tiers')
+const { interrupt } = require('../test-helpers/interrupt')
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
 const RECEIVE = path.join(REPO_ROOT, 'cli', 'src', 'swarm-receive.js')
@@ -373,9 +374,31 @@ test('a generated code is reported in a code event after announced', slow, async
     assert.ok(at('announced') < at('code'))
     assert.match(events[at('code')].payload, /^ADHAL2:/)
   } finally {
-    rx.child.kill('SIGINT')
+    // How the receiver ends is not what this test is about; the next one
+    // checks what a Ctrl-C leaves on the stream.
+    rx.child.kill()
     await rx.exited
   }
+})
+
+// A SEPARATE TEST, because on Windows a real Ctrl-C cannot always be
+// delivered. This test used to end the receiver above with
+// `child.kill('SIGINT')`, which on Windows is TerminateProcess: the child
+// died before its handler ran, never wrote `failed`, and the test failed
+// on every Windows run for a reason that had nothing to do with the CLI.
+// interrupt() raises a real console Ctrl+C there, or reports why it could
+// not, and that reason becomes the skip, as in cancel.test.js.
+test('a Ctrl-C while waiting under --json ends the stream with failed, code ABORT_ERR', slow, async (t) => {
+  const env = await testnet(t)
+  const rx = run(RECEIVE, ['--json', '--stdout'], env, null)
+  t.after(() => { if (rx.child.exitCode === null) rx.child.kill('SIGKILL') })
+  await waitForEvent(rx.stderr, 'code')
+  const sent = await interrupt(rx.child)
+  if (!sent.ok) {
+    t.skip(`could not deliver a real interrupt: ${sent.reason}`)
+    return
+  }
+  assert.equal(await rx.exited, 130, rx.stderr())
   const events = eventsIn(rx.stderr())
   assert.equal(events.at(-1).event, 'failed')
   assert.equal(events.at(-1).code, 'ABORT_ERR')

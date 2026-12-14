@@ -2,3 +2,11 @@ packages:
   - engine
   - cli
   - conformance
+
+# Run package scripts in pnpm's built-in POSIX shell on every OS. Without
+# it, Windows runs them under `cmd /d /s /c`, where `ADHAL_FAST=1 node
+# --test` (test:fast) and `ADHAL_FUZZ_ITERATIONS=... node --test` (fuzz)
+# fail: cmd has no `VAR=value command` form. The setting also covers
+# dependency build scripts, but no dependency in the lockfile has an
+# install script, so today it reaches only this repo's own scripts.
+shellEmulator: true
