@@ -42,6 +42,7 @@ const {
   DEFAULT_MAX_SIZE
 } = require('@ad-hal/engine')
 const { duplexPair } = require('../test-helpers/duplex-pair')
+const { cannotLink } = require('../test-helpers/links')
 const { channelKeys, sealedPeer, sealedSender } = require('../test-helpers/sealed')
 const { assertSameBytes } = require('../test-helpers/bytes')
 const { describeError } = require('../src/report')
@@ -743,7 +744,7 @@ test('onOffer hears of a partial only when one is there and reopening could take
   assert.equal(await partialHinted(outputDir, manifest), 0, 'a partial longer than the offer')
 })
 
-test('onOffer is not told of a hard-linked partial', { skip: process.platform === 'win32' ? 'hard-link semantics differ on Windows' : false }, async (t) => {
+test('onOffer is not told of a hard-linked partial', { skip: cannotLink('hardlink') }, async (t) => {
   // reopenPartial refuses a .part with a second link, because appending
   // to it would write into the other file; the hint must agree.
   const { dir, outputDir, body } = await fixture(t, 'gate-hint-hardlink', 4096)

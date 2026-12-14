@@ -49,6 +49,7 @@ const {
   TYPE_CANCEL
 } = require('@ad-hal/engine')
 const { duplexPair } = require('../test-helpers/duplex-pair')
+const { cannotLink } = require('../test-helpers/links')
 const { channelKeys, sealedPeer, sealedSender } = require('../test-helpers/sealed')
 const { assertSameBytes } = require('../test-helpers/bytes')
 
@@ -534,7 +535,7 @@ test('a CHECKPOINT that arrives with the RESULT is not reported after the transf
   assert.deepEqual(checkpoints, [])
 })
 
-test('a planted .part symlink is never followed on resume', { skip: process.platform === 'win32' ? 'symlinks need privileges on Windows' : false }, async (t) => {
+test('a planted .part symlink is never followed on resume', { skip: cannotLink('symlink') }, async (t) => {
   const { dir, sourcePath, outputDir, body, partPath } = await fixture(t, 'resume-symlink', 64 * 1024)
   const target = path.join(dir, 'authorized_keys')
   await fs.promises.writeFile(target, 'ssh-ed25519 AAAA the real key\n')
@@ -548,7 +549,7 @@ test('a planted .part symlink is never followed on resume', { skip: process.plat
   assert.equal((await fs.promises.lstat(partPath)).isSymbolicLink(), true, 'and the link is not ours to remove')
 })
 
-test('a planted .part hard link is never appended to on resume', { skip: process.platform === 'win32' ? 'hard-link semantics differ on Windows' : false }, async (t) => {
+test('a planted .part hard link is never appended to on resume', { skip: cannotLink('hardlink') }, async (t) => {
   // The case O_NOFOLLOW cannot see: a hard link is a regular file. Only
   // its link count gives it away, and appending to it would write into
   // the file it shares an inode with.
@@ -782,7 +783,15 @@ async function fileHandlePrototype () {
   return proto
 }
 
-test('a .part that becomes a symlink after it was checked is still never followed', { skip: process.platform === 'win32' ? 'symlinks need privileges on Windows' : false }, async (t) => {
+// Skipped where there is no O_NOFOLLOW, which is Windows, and not for want
+// of a symlink: there the open has no refusal to pin, so this would fail.
+// Simulated on macOS by masking O_NOFOLLOW out of the open's flags, the
+// lost race does not merely follow the link -- the partial adopted is the
+// link's target, truncated to a boundary and written with the sender's
+// bytes. That is a known gap on Windows, not a property this test checks.
+const NO_FOLLOW_SKIP = fs.constants.O_NOFOLLOW ? false : 'no O_NOFOLLOW here (Windows): the open cannot refuse a link, so only the racy lstat stands in front of it'
+
+test('a .part that becomes a symlink after it was checked is still never followed', { skip: NO_FOLLOW_SKIP || cannotLink('symlink') }, async (t) => {
   // The lstat in reopenPartial is the Windows fallback, and it is racy: a
   // link swapped in between the lstat and the open is followed. On every
   // platform with O_NOFOLLOW the open itself refuses the link, which is

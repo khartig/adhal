@@ -45,6 +45,7 @@ const {
 } = require('@ad-hal/engine')
 const { sealedSender } = require('../test-helpers/sealed')
 const { assertSameBytes } = require('../test-helpers/bytes')
+const { cannotLink } = require('../test-helpers/links')
 const { describeError } = require('../src/report')
 
 async function tmpDir (t, label) {
@@ -287,6 +288,38 @@ test('a pre-planted .part symlink cannot redirect the write out of the directory
   assert.equal(await fs.promises.readFile(outside, 'utf8'), 'ORIGINAL', 'the symlink target must be untouched')
   assert.equal(path.dirname(result.path), outputDir)
   assert.deepEqual(await fs.promises.readFile(result.path), body)
+})
+
+// The same plant, pointing at a file that does not exist yet -- a script
+// in a Startup folder, say. Different from the test above in the one way
+// that matters on Windows. POSIX says open(O_CREAT|O_EXCL) fails on any
+// symlink, dangling or not. Windows maps 'wx' to CreateFile(CREATE_NEW),
+// which follows a reparse point unless told not to, and whether it then
+// refuses because the link exists or creates the file the link names was
+// unmeasured. The test above passing on Windows settles the first case,
+// not this one. Here, a pass means the plant was refused; a failure says
+// which way it went.
+test('a pre-planted dangling .part symlink cannot create the file it names', { skip: cannotLink('symlink') }, async (t) => {
+  const root = await tmpDir(t, 'harden-dangling')
+  const outputDir = path.join(root, 'downloads')
+  await fs.promises.mkdir(outputDir)
+  const startup = path.join(root, 'startup')
+  await fs.promises.mkdir(startup)
+  const planted = path.join(startup, 'evil.bat')
+  await fs.promises.symlink(planted, path.join(outputDir, 'loot.bin.part'), 'file')
+
+  const body = Buffer.from('redirected payload')
+  const outcome = await offer(outputDir, manifestFor(body, { name: 'loot.bin' }), body).received.then(
+    (value) => ({ value, error: null }),
+    (error) => ({ value: null, error })
+  )
+
+  const created = fs.existsSync(planted)
+  const story = `created where the link points: ${created}; outcome: ${outcome.error ? `${outcome.error.code} ${outcome.error.message}` : outcome.value.path}; downloads: ${JSON.stringify(await fs.promises.readdir(outputDir))}`
+  assert.equal(created, false, `the dangling link was followed. ${story}`)
+  assert.equal(outcome.error, null, story)
+  assert.equal(path.dirname(outcome.value.path), outputDir, story)
+  assert.deepEqual(await fs.promises.readFile(outcome.value.path), body, story)
 })
 
 // --- sizes ----------------------------------------------------------------
