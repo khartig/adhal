@@ -1,5 +1,8 @@
 # Setup
 
+On Windows, start with [`WINDOWS-SETUP.md`](WINDOWS-SETUP.md): it covers
+installing Git, Node.js 24, and pnpm there, and what to expect and record.
+
 ## Prerequisites
 
 - Node.js >= 24, which is what CI runs. Check with `node -v`. 22.x is not
