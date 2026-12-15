@@ -18,7 +18,7 @@ const NoiseWrap = require('hyperdht/lib/noise-wrap.js')
 
 const { createSwarm, refusePeerRelays, onPeerRelayRefused, topicFromNameplate, splitCode, generateCode } = require('@ad-hal/engine')
 const { slow } = require('../test-helpers/tiers')
-const { startRelay, makePunchFailing } = require('../test-helpers/relay')
+const { startRelay, makePunchFailing, throughRelay } = require('../test-helpers/relay')
 
 /** One handshake through hyperdht's own Noise wrapper, the dialer naming a relay. */
 function handshakeNamingRelay (/** @type {(kp: any, rpk: any) => any} */ createResponder) {
@@ -86,7 +86,7 @@ async function dialThroughRelay (t, { refuse, until, ms }) {
   }
   listener.on('connection', (/** @type {any} */ socket) => {
     state.connections++
-    if (socket.rawStream && socket.rawStream.remotePort === relay.port) state.relayedConnections++
+    if (throughRelay(listener, socket)) state.relayedConnections++
   })
 
   const dialer = makePunchFailing(testnet.bootstrap, { relay: relay.publicKey })
@@ -100,7 +100,7 @@ async function dialThroughRelay (t, { refuse, until, ms }) {
 
   const started = Date.now()
   while (!until(state)) {
-    if (Date.now() - started > ms) throw new Error(`timed out: ${JSON.stringify({ ...state, relay: relay.stats.pairings })}`)
+    if (Date.now() - started > ms) throw new Error(`timed out: ${JSON.stringify({ ...state, relay: relay.stats.pairings, relayFirewalled: relay.firewalled })}`)
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   // The live object, not a copy: the caller may wait and look again.
@@ -112,7 +112,12 @@ test('without the refusal, a listener pairs through the relay its dialer names',
   const state = await dialThroughRelay(t, {
     refuse: false,
     until: (s) => s.relayedConnections > 0,
-    ms: 30000
+    // About 0.1 s when the testnet relay is unfirewalled. When its DHT node
+    // stays firewalled, as it appears to on the Windows CI runner, the
+    // first pairing outlives hyperdht's 15 s relay timeout and the retry
+    // pairs: about 22 s on every one of three runs on macOS with the relay
+    // held firewalled. 60 s leaves room for a slow runner on top of that.
+    ms: 60000
   })
   assert.ok(state.relay.stats.pairings.matched >= 1)
   assert.ok(state.relay.sessionPeers.has(state.listenerKey), 'the listener opened a session with the relay')

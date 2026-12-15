@@ -789,7 +789,7 @@ async function fileHandlePrototype () {
 // lost race does not merely follow the link -- the partial adopted is the
 // link's target, truncated to a boundary and written with the sender's
 // bytes. That is a known gap on Windows, not a property this test checks.
-const NO_FOLLOW_SKIP = fs.constants.O_NOFOLLOW ? false : 'no O_NOFOLLOW here (Windows): the open cannot refuse a link, so only the racy lstat stands in front of it'
+const NO_FOLLOW_SKIP = fs.constants.O_NOFOLLOW ? false : 'no O_NOFOLLOW here (Windows): the open itself cannot refuse a link; the check after it is pinned by the O_NOFOLLOW-masked test instead'
 
 test('a .part that becomes a symlink after it was checked is still never followed', { skip: NO_FOLLOW_SKIP || cannotLink('symlink') }, async (t) => {
   // The lstat in reopenPartial is the Windows fallback, and it is racy: a

@@ -158,6 +158,10 @@ async function startRelay (bootstrap, { tamper, takeOver, cutAfterBytes } = {}) 
     sessionPeers,
     tokens,
     get cuts () { return counters.cuts },
+    // Whether the relay's own DHT node still counts itself firewalled. For
+    // failure messages: a firewalled relay is reached on a socket other
+    // than the one `port` names, and only by a dial allowed to punch.
+    get firewalled () { return dht.firewalled },
     async destroy () {
       for (const timer of capTimers) clearInterval(timer)
       await relay.close().catch(() => {})
@@ -167,13 +171,27 @@ async function startRelay (bootstrap, { tamper, takeOver, cutAfterBytes } = {}) 
   }
 }
 
+/** @type {WeakMap<object, any[]>} each punch-failing swarm's dials to a relay */
+const relayDialsOf = new WeakMap()
+
 /**
  * A Hyperswarm peer that cannot hole-punch, so any connection it makes is
  * either relayed or nothing. Its own DHT node is ephemeral and reports no
  * remote address, as a NAT'd peer's does, and its dials refuse to punch and
  * skip the LAN shortcut and fast-open, all of which connect directly on a
- * testnet. A dial to `relay` itself is left alone: a relay must be
- * reachable without a punch.
+ * testnet.
+ *
+ * A dial to a relay is left alone: a relay must stay reachable however it
+ * has to be reached. That is the relay named here, and also one a PEER
+ * names, which this side dials when it pairs. Those are told apart from
+ * peer dials as fail-punch-preload.js and watchRelayDials in
+ * engine/src/swarm.js tell them apart: Hyperswarm passes a keyPair, and
+ * hyperdht's own dial to a relay passes none. Only the named relay used to
+ * be exempt, so a listener's dial to the relay its dialer named could not
+ * punch -- harmless where the testnet relay is reachable without one, and
+ * fatal on the Windows CI runner, where both relay tests that use this
+ * helper failed on every run. Reproduced on macOS by keeping the relay's
+ * DHT node firewalled.
  * @param {Array<{ host: string, port: number }>} bootstrap
  * @param {{ relay?: Buffer | null }} [options] `relay` is named on every
  *   dial this peer makes, when given.
@@ -187,12 +205,37 @@ function makePunchFailing (bootstrap, { relay = null } = {}) {
     ...(relay ? { relayThrough: () => relay } : {})
   })
   swarm.on('connection', (/** @type {any} */ socket) => { socket.on('error', () => {}) })
+  /** @type {any[]} */
+  const relayDials = []
+  relayDialsOf.set(swarm, relayDials)
   const connect = dht.connect.bind(dht)
   dht.connect = (/** @type {any} */ key, /** @type {any} */ opts = {}) => {
-    const toRelay = relay && Buffer.isBuffer(key) && key.equals(relay)
-    return connect(key, toRelay ? opts : { ...opts, holepunch: () => false, localConnection: false, fastOpen: false })
+    const toRelay = (relay && Buffer.isBuffer(key) && key.equals(relay)) || opts.keyPair === undefined
+    if (!toRelay) return connect(key, { ...opts, holepunch: () => false, localConnection: false, fastOpen: false })
+    const socket = connect(key, opts)
+    relayDials.push(socket)
+    return socket
   }
   return swarm
+}
+
+/**
+ * Whether `socket`, a connection of a makePunchFailing swarm, is going
+ * through a relay: its stream's far end is the far end of one of that
+ * swarm's own connections to a relay, which is the address hyperdht's
+ * relayConnection connects a relayed stream to. Not the relay's announced
+ * `port`: that is the port the DHT saw, and a relay whose node is
+ * firewalled is reached on another one.
+ * @param {any} swarm
+ * @param {any} socket
+ */
+function throughRelay (swarm, socket) {
+  const raw = socket && socket.rawStream
+  if (!raw || !raw.remoteHost) return false
+  return (relayDialsOf.get(swarm) || []).some((/** @type {any} */ dial) => {
+    const leg = dial.rawStream
+    return Boolean(leg) && leg.remoteHost === raw.remoteHost && leg.remotePort === raw.remotePort
+  })
 }
 
 /**
@@ -238,4 +281,4 @@ async function pairThroughRelay (dht, relayKey, { isInitiator, token }) {
   return { stream, close }
 }
 
-module.exports = { startRelay, makePunchFailing, pairThroughRelay, BlindRelay }
+module.exports = { startRelay, makePunchFailing, throughRelay, pairThroughRelay, BlindRelay }

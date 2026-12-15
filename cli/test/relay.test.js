@@ -25,7 +25,7 @@ const { parseRelayKey, createSwarm, generateCode, splitCode, acceptStream, conne
 const { relayCutNote } = require('../src/report')
 const { relayFlag } = require('../src/relay-flag')
 const { slow } = require('../test-helpers/tiers')
-const { startRelay, pairThroughRelay, makePunchFailing, BlindRelay } = require('../test-helpers/relay')
+const { startRelay, pairThroughRelay, makePunchFailing, throughRelay, BlindRelay } = require('../test-helpers/relay')
 const { within } = require('../test-helpers/test-peer')
 const { assertSameBytes } = require('../test-helpers/bytes')
 
@@ -649,9 +649,10 @@ test('gate 2: a guess made through the relay counts toward the receiver\'s cap, 
       const answer = wrong.readHello(reader)
       if (!answer) return
       guessed = true
-      // isRelayed knows only createSwarm's swarms. On a testnet every node
-      // is on 127.0.0.1, so the port says where the stream really goes.
-      guessRelayed = socket.rawStream.remotePort === relay.port
+      // isRelayed knows only createSwarm's swarms; throughRelay is the
+      // same test for this one. Not the relay's announced port, which is
+      // wrong for a relay whose DHT node is firewalled.
+      guessRelayed = throughRelay(guesser, socket)
       socket.write(answer.reply)
       replied()
     })
@@ -668,7 +669,7 @@ test('gate 2: a guess made through the relay counts toward the receiver\'s cap, 
   const [rxCode, txCode] = await Promise.all([rx.exited, tx.exited])
   const output = () => `--- receiver\n${rx.output()}\n--- sender\n${tx.output()}`
 
-  assert.equal(guessRelayed, true, 'the guess came through the relay')
+  assert.equal(guessRelayed, true, `the guess came through the relay (relay firewalled: ${relay.firewalled})`)
   assert.ok(matchedByGuess >= 1, 'the relay paired the guesser with the receiver')
   assert.deepEqual(counted().map((e) => e.code), [ERR_CONFIRMATION], `one counted failure, the guess's confirmation\n${output()}`)
   assert.equal(rxCode, 0, output())
