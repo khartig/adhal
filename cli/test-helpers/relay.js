@@ -187,11 +187,16 @@ const relayDialsOf = new WeakMap()
  * peer dials as fail-punch-preload.js and watchRelayDials in
  * engine/src/swarm.js tell them apart: Hyperswarm passes a keyPair, and
  * hyperdht's own dial to a relay passes none. Only the named relay used to
- * be exempt, so a listener's dial to the relay its dialer named could not
- * punch -- harmless where the testnet relay is reachable without one, and
- * fatal on the Windows CI runner, where both relay tests that use this
- * helper failed on every run. Reproduced on macOS by keeping the relay's
- * DHT node firewalled.
+ * be exempt, so a listener's dial to the relay its dialer named went out
+ * with punching, the LAN shortcut, and fast-open all turned off. On macOS
+ * and Linux the testnet relay was reachable anyway. On the Windows CI
+ * runner it was not: the listener never paired, and both relay tests that
+ * use this helper failed on every run until this exemption, after which
+ * both pass there in the same time they take on macOS (about 11 s and 9
+ * s). Which of the three settings Windows needed is not known. The same
+ * failure can be produced on macOS by keeping the relay's DHT node
+ * firewalled, but that is not what happens on the runner: a firewalled
+ * relay makes the pairing take about 22 s, and on Windows it does not.
  * @param {Array<{ host: string, port: number }>} bootstrap
  * @param {{ relay?: Buffer | null }} [options] `relay` is named on every
  *   dial this peer makes, when given.
@@ -224,8 +229,9 @@ function makePunchFailing (bootstrap, { relay = null } = {}) {
  * through a relay: its stream's far end is the far end of one of that
  * swarm's own connections to a relay, which is the address hyperdht's
  * relayConnection connects a relayed stream to. Not the relay's announced
- * `port`: that is the port the DHT saw, and a relay whose node is
- * firewalled is reached on another one.
+ * `port`: that is the port other DHT nodes saw, which is not always the
+ * one a relayed stream comes from -- it is not for a relay whose node is
+ * firewalled, for one.
  * @param {any} swarm
  * @param {any} socket
  */

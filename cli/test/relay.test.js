@@ -650,8 +650,8 @@ test('gate 2: a guess made through the relay counts toward the receiver\'s cap, 
       if (!answer) return
       guessed = true
       // isRelayed knows only createSwarm's swarms; throughRelay is the
-      // same test for this one. Not the relay's announced port, which is
-      // wrong for a relay whose DHT node is firewalled.
+      // same test for this one. Not the relay's announced port, which on
+      // the Windows CI runner was not the port the guess came from.
       guessRelayed = throughRelay(guesser, socket)
       socket.write(answer.reply)
       replied()

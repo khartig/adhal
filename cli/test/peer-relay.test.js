@@ -112,11 +112,11 @@ test('without the refusal, a listener pairs through the relay its dialer names',
   const state = await dialThroughRelay(t, {
     refuse: false,
     until: (s) => s.relayedConnections > 0,
-    // About 0.1 s when the testnet relay is unfirewalled. When its DHT node
-    // stays firewalled, as it appears to on the Windows CI runner, the
-    // first pairing outlives hyperdht's 15 s relay timeout and the retry
-    // pairs: about 22 s on every one of three runs on macOS with the relay
-    // held firewalled. 60 s leaves room for a slow runner on top of that.
+    // About 0.1 s from the dial on macOS, and the whole test about 11 s on
+    // both macOS and the Windows CI runner. 60 s rather than 30 for the
+    // slow case seen so far: a relay whose DHT node stays firewalled,
+    // where the first pairing outlives hyperdht's 15 s relay timeout and
+    // the retry pairs, about 22 s on each of three runs on macOS.
     ms: 60000
   })
   assert.ok(state.relay.stats.pairings.matched >= 1)
