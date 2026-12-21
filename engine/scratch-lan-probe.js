@@ -4,7 +4,7 @@
 // and reach each other by LAN discovery, with no DHT? The check to run on
 // both machines before a LAN trial (docs/LAN-DISCOVERY.md section 7).
 //
-//   node engine/scratch-lan-probe.js [--seconds=20] [--show-addresses]
+//   node engine/scratch-lan-probe.js [--seconds=20 | --seconds 20] [--show-addresses]
 //
 // Start it on both machines within a few seconds of each other. Each one
 // beacons and dials exactly as a drop does, through engine/src/lan.js,
@@ -31,13 +31,36 @@ const { addressKind } = require('./src/swarm')
 // Not drop-code words, so no real drop can share its tag.
 const PROBE_NAMEPLATE = 'adhal-lan-probe'
 
-const argv = process.argv.slice(2)
-const secondsFlag = argv.find((a) => a.startsWith('--seconds='))
-const seconds = secondsFlag ? Number(secondsFlag.slice('--seconds='.length)) : 20
-const showAddresses = argv.includes('--show-addresses')
-if (!Number.isFinite(seconds) || seconds < 1) {
-  console.error('usage: node engine/scratch-lan-probe.js [--seconds=20] [--show-addresses]')
+const USAGE = 'usage: node engine/scratch-lan-probe.js [--seconds=20 | --seconds 20] [--show-addresses]'
+/** @param {string} message */
+function usageError (message) {
+  console.error(`scratch-lan-probe: ${message}`)
+  console.error(USAGE)
   process.exit(2)
+}
+
+// Every argument is one this probe knows, or it stops: an ignored typo
+// would run a probe other than the one asked for, and its output gets
+// pasted into trial records. (2026-12-20: `--seconds 5` was ignored, and
+// the probe ran its default 20 s.)
+const argv = process.argv.slice(2)
+let seconds = 20
+let showAddresses = false
+for (let i = 0; i < argv.length; i++) {
+  const arg = argv[i]
+  if (arg === '--show-addresses') {
+    showAddresses = true
+  } else if (arg === '--seconds' || arg.startsWith('--seconds=')) {
+    const value = arg === '--seconds' ? argv[++i] : arg.slice('--seconds='.length)
+    if (value === undefined) usageError('--seconds needs a number of seconds')
+    seconds = Number(value)
+    if (!/^\d+$/.test(value) || seconds < 1) usageError(`--seconds must be a whole number of seconds, 1 or more, not '${value}'`)
+  } else if (arg === '-h' || arg === '--help') {
+    console.log(USAGE)
+    process.exit(0)
+  } else {
+    usageError(`unknown argument: '${arg}'`)
+  }
 }
 
 const started = Date.now()
