@@ -192,6 +192,12 @@ test('--relay is checked up front, kept as hex, and never needs repeating per tr
   assert.throws(() => parseArgs([...base, '--relay', 'abc']), /--relay: /)
 })
 
+test('--no-lan is off unless given, and then passed to the CLI', () => {
+  const base = ['--role', 'receiver', '--seed', 's']
+  assert.equal(parseArgs(base).noLan, false)
+  assert.equal(parseArgs([...base, '--no-lan']).noLan, true)
+})
+
 test('a relayed trial says so in its log line and its summary, and is not counted as the peer\'s address kind', () => {
   const connection = { relayed: true, remoteKind: 'public', rttMs: 60, mtu: 1200, retransmits: 0, rtoCount: 0, fastRecoveries: 0, inflight: 0, packetsSent: 9, packetsReceived: 8, bytesSent: 10, bytesReceived: 7 }
   assert.equal(pathInfo(connection), ' path=relayed rtt=60ms retx=0 rto=0')

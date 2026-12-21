@@ -48,6 +48,9 @@
 //                          is never written to the log or the JSON, only that
 //                          a relay was on: trial records get committed, and a
 //                          published key lets anyone use the relay.
+//   --no-lan               pass --no-lan to the CLI in every trial, so the drop
+//                          looks for its peer on the DHT only (LAN-DISCOVERY.md
+//                          section 7, T4). Recorded as noLan in the JSON.
 //   --lead <s>             the sender's start within its slot (default 10).
 //                          For tests only: changing it changes what is measured.
 //
@@ -136,6 +139,7 @@ function parseArgs (argv) {
     lookupIsp: argv.includes('--lookup-isp'),
     recordAddresses: argv.includes('--record-addresses'),
     environment: !argv.includes('--no-environment'),
+    noLan: argv.includes('--no-lan'),
     leadMs: num('lead', SENDER_LEAD_MS / 1000) * 1000,
     /** @type {string | null} the relay's key as hex, checked here rather than in every trial */
     relayKey: null
@@ -548,7 +552,7 @@ async function main (opts) {
   log(`host: ${os.hostname()} (${os.platform()}/${os.arch()}) node ${process.version}`)
   log(`role=${opts.role} seed=${opts.seed} trials=${opts.trials} slot=${opts.slotSeconds}s` +
     `${opts.role === 'receiver' ? ` mode=${opts.mode}` : ''} refresh=${opts.refreshMs ?? 'default(4000)'}` +
-    ` relay=${opts.relayKey ? 'on' : 'off'}`)
+    ` relay=${opts.relayKey ? 'on' : 'off'} lan=${opts.noLan ? 'off (--no-lan)' : 'on'}`)
   if (process.env.ADHAL_BOOTSTRAP) log('ADHAL_BOOTSTRAP is set: the CLIs will use it, not the public DHT')
 
   // Null when skipped or when the probe failed, never a partial block:
@@ -602,6 +606,8 @@ async function main (opts) {
       refreshMs: opts.refreshMs ?? 4000,
       // Whether this side passed --relay; never the key (see --relay above).
       relay: opts.relayKey !== null,
+      // Whether this side passed --no-lan to the CLIs.
+      noLan: opts.noLan,
       mode: opts.role === 'receiver' ? opts.mode : undefined,
       receiverTimeoutMs: opts.role === 'receiver' ? opts.receiverTimeoutMs ?? null : undefined,
       leadMs: opts.leadMs,
@@ -636,7 +642,7 @@ async function main (opts) {
     }
 
     const code = trialCode(opts.seed, i)
-    const relayArgs = opts.relayKey ? [`--relay=${opts.relayKey}`] : []
+    const flagArgs = [...(opts.relayKey ? [`--relay=${opts.relayKey}`] : []), ...(opts.noLan ? ['--no-lan'] : [])]
     let record
     if (opts.role === 'receiver') {
       const outDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'adhal-cli-trial-'))
@@ -644,7 +650,7 @@ async function main (opts) {
         const toStdout = opts.mode === 'stdout'
         const run = await runCli({
           script: RECEIVE,
-          args: [...(toStdout ? ['-', '--stdout', '--json', '--yes'] : ['-', outDir, '--json', '--yes']), ...relayArgs],
+          args: [...(toStdout ? ['-', '--stdout', '--json', '--yes'] : ['-', outDir, '--json', '--yes']), ...flagArgs],
           code,
           env: { ...baseEnv, ADHAL_JOIN_TIMEOUT: String(Math.round(opts.receiverTimeoutMs ?? budget)) },
           deadlineMs: deadline + STOP_AFTER_BUDGET_MS,
@@ -666,7 +672,7 @@ async function main (opts) {
     } else {
       const run = await runCli({
         script: SEND,
-        args: ['-', /** @type {string} */ (opts.file), '--json', ...relayArgs],
+        args: ['-', /** @type {string} */ (opts.file), '--json', ...flagArgs],
         code,
         env: { ...baseEnv, ADHAL_JOIN_TIMEOUT: String(Math.round(budget)) },
         deadlineMs: deadline + STOP_AFTER_BUDGET_MS,

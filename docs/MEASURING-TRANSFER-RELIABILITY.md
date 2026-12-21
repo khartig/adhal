@@ -502,6 +502,7 @@ writes `ENVIRONMENT.md` from its JSON as it does for `scratch-trials.js`.
 | `--mode` | `dir` | Receiver only. `dir` lands each file in a temporary directory; `stdout` runs the receiver with `--stdout` and hashes what it writes. |
 | `--receiver-timeout` | the rest of the slot | The receiver's `ADHAL_JOIN_TIMEOUT`. The default matches what `scratch-trials.js` gives its receiver; `30000` measures the CLI's own default instead. |
 | `--no-environment` | probe on | Skip the environment probe. For tests: the probe uses the public DHT. |
+| `--no-lan` | LAN discovery on | Pass `--no-lan` to the CLI in every trial, so drops look for the peer on the DHT only. For T4 in [`LAN-DISCOVERY.md`](LAN-DISCOVERY.md) §7, and for a DHT-only comparison on the same networks. The JSON records `noLan: true`. |
 | `--lead` | `10` | The sender's start within its slot, in seconds. For tests: a different lead measures something else. |
 | `--relay <key>` | off | Pass `--relay=<key>` to the CLI in every trial, so a failed punch is retried through that relay. The JSON records `relay: true`, never the key: trial records get committed, and a published key lets anyone use the relay. A relayed trial's path shows as `path=relayed`, and the summary counts relayed trials, since a relayed success and a direct one are both `ok`. |
 
