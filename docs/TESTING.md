@@ -380,7 +380,12 @@ config in one day do not collide:
 `~/trials/20261101T2019Z/<config>/20261101T2019Z-cli-a-rx.json`. It
 creates the 10 MiB `/tmp/test.bin` if it is missing, and refuses one that
 is empty. `--plan` prints the schedule and the names without running
-anything; `--help` lists the rest. When both machines are done, copy the
+anything; `--help` lists the rest. With no internet, as in the LAN
+trials, add `--no-environment`: it skips the environment probe, which
+needs the public DHT, on both machines, since the command printed for
+the other machine carries it too. Arguments after `--` go to the
+harness on this machine only, which is how the relay comparison below
+names a relay on one side. When both machines are done, copy the
 other machine's files into the run directory and write `ENVIRONMENT.md`,
 as below.
 

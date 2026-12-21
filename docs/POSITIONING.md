@@ -92,9 +92,11 @@ case for using it.
 - **Trusted-device auto-accept.** It contradicts #3.
 - **Content-addressed multi-file sharing.** That is the other design.
 - **Two devices in the same room.** The built-in share sheets (§2a) are
-  preinstalled, need no code, and work with no internet connection. Adhal
-  has no LAN discovery yet, and even with it, "install this on both
-  phones first" loses to a button that is already there.
+  preinstalled, need no code, and work with no internet connection.
+  Adhal's LAN discovery, built and not yet released, drops between two
+  computers with no internet too (40 of 40 on one Wi-Fi network, and 6
+  of 6 over one cable, 2026-12-10 and 2026-12-20). Even so, "install
+  this on both phones first" loses to a button that is already there.
 - **Public, one-to-many distribution.** BitTorrent and IPFS (§2a) serve a
   file to anyone who asks, for as long as someone seeds it. A one-time,
   one-recipient drop is the opposite promise.
@@ -107,7 +109,7 @@ case for using it.
 |---|---|---|---|---|
 | Stack | Python (Twisted); SPAKE2 PAKE, NaCl SecretBox | Hyperswarm + Hyperbee, Noise | Iroh (QUIC/TLS 1.3, BLAKE3 blobs) | Hyperswarm, Noise underneath; its own sealed channel keyed by a PAKE (v2) |
 | Codes | A number nameplate + two words (`7-guitarist-revenge`); SPAKE2; a wrong guess ends the exchange | `MD-` pair codes, single-use `DROP-` codes, HMAC challenge-response | Tickets, links, QR, pairing and verification codes | Five words (public nameplate + secret) and QR; CPace PAKE; an attempt cap; a late peer is told the drop is taken |
-| Discovery | A mailbox (rendezvous) server, the project's by default; a direct path is tried, with a transit relay as the fallback | mDNS + DHT + TCP relay | mDNS, relays (self-hostable) | DHT only, with an optional relay, named by the user and used only after a failed punch; LAN discovery is planned (Stage 3) |
+| Discovery | A mailbox (rendezvous) server, the project's by default; a direct path is tried, with a transit relay as the fallback | mDNS + DHT + TCP relay | mDNS, relays (self-hostable) | DHT only, with an optional relay, named by the user and used only after a failed punch. LAN discovery, its own UDP multicast beacon, is built and not yet released |
 | Resume | Not known to | Yes | Yes (BLAKE3) | Yes: the prefix is proven by the sender before it is resumed (W11) |
 | Approval gate | Yes: the receiver confirms before a file is written | Yes | Yes, plus trusted auto-accept | Yes: in the engine (W11), and a prompt in the CLI (W15c) |
 | Platforms | CLI wherever Python runs; Go and Rust implementations, and apps built on them | Windows / macOS / Linux / Android | Windows / macOS / Linux / Android / CLI / web | CLI on macOS and Linux; Windows not supported for security purposes yet |

@@ -2,9 +2,11 @@
 
 **Status: design accepted 2026-12-07; built on 2026-12-08, in the engine
 (`engine/src/lan.js`, `acceptOnce` and `connectOnce` in
-`engine/src/swarm.js`) and both CLIs. Not released, and not yet run on a
-real network: the gates hold on one machine (§6, "Where the gates
-stand"), and the trials in §7 come next.** This is
+`engine/src/swarm.js`) and both CLIs. Not released. The gates hold on
+one machine (§6, "Where the gates stand"). On real networks, T1 (§7)
+passed with no internet: 40 of 40 drops over one Wi-Fi network on
+2026-12-10, and 6 of 6 over one cable between the two machines, on IPv4
+link-local addresses, on 2026-12-20. T2 to T4 come next.** This is
 Stage 3's second step ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md)
 §8). As with the relay, the constraints come before the code (§3 there).
 The decisions below were made on 2026-12-07. Everything marked
@@ -264,7 +266,10 @@ transport carries them.
   (**to verify**). *Built:* `announced` carries `path`, `lan` or `dht`.
   Building it found one more delay: with no DHT, destroying the swarm
   at the end waited about 6 s to unannounce. The CLIs now wait at most
-  2 s for that and then force it (`destroySwarm`).
+  2 s for that and then force it (`destroySwarm`). *T1 (2026-12-10),
+  with no internet:* every receiver's `announced` came on `path: lan`
+  within 0.3 s of its start, so a real loss of network did not delay the
+  code.
 - **The CLIs.** `--no-lan` on both. The `not-anonymous` warning names
   the LAN as well as the DHT. `--json` reports which path paired, as an
   additive field ([`CLI-CONTRACT.md`](CLI-CONTRACT.md) to be updated),
@@ -319,8 +324,12 @@ copy of the file, failed its test, and was taken out.
 | 2 | `gate 2:` a wrong secret over the LAN is `counted: true` with `ERR_PAKE_CONFIRMATION`, and is the 100th failure that burns a cap already holding 99 | a LAN guess not counted | |
 | 3 | `gate 3:` 40 forged endpoints: exactly 4 dials open at once, exactly 16 in the drop, and `lan-dials-capped` once. `beaconEndpoint`, the one function the sender asks before dialing, by unit test: wrong tag, QUERY, off-subnet source, and the port taken from the beacon, not the source. `gate 3: ... on real sockets` sends from 127.0.0.2 to a sender whose interface is 127.0.0.1/32 | no open-dial cap; no total cap; no subnet check | The real-socket test is skipped on macOS, which has no 127.0.0.2 unless an alias is added; it runs on Linux, not yet seen to pass |
 | 4 | `gate 4:` with `--no-lan`, even with `ADHAL_LAN` set, a preload that records every `net.Server#listen`, `dgram.Socket#bind`, and `addMembership` in both CLIs records none, and no datagram reaches the group; the control without `--no-lan` records all three | `--no-lan` ignored; the receiver starting LAN despite `--no-lan` | |
-| 5 | `gate 5:` with no DHT, the code is ready in milliseconds on `path: lan` and a drop completes, in the engine and through the CLIs, and `connection.lan` says so; with an interface that cannot be bound, a testnet drop completes and both sides say the LAN path is down; with a DHT whose announce rejects outright, a LAN drop completes, and the control shows the same rejection ends a drop with no LAN path | the code waits for the DHT; a failed announce ends a LAN drop | A real loss of network, no route rather than a closed port: T1 |
+| 5 | `gate 5:` with no DHT, the code is ready in milliseconds on `path: lan` and a drop completes, in the engine and through the CLIs, and `connection.lan` says so; with an interface that cannot be bound, a testnet drop completes and both sides say the LAN path is down; with a DHT whose announce rejects outright, a LAN drop completes, and the control shows the same rejection ends a drop with no LAN path | the code waits for the DHT; a failed announce ends a LAN drop | A real loss of network, no route rather than a closed port: shown by T1 (§7). With no internet, every receiver's code was ready on `path: lan` within 0.3 s, and 40 of 40 drops completed |
 | 6 | `gate 6:` a real drop with both paths reaching the receiver before it pairs, nothing counted or declined; and three tests driving the sender's runs in a fixed order with in-memory connections | receiver declines its own peer; no hold; no release for a key that confirmed; held reservations released on failure | |
+
+On a real network, T1 (§7) shows gate 5's no-DHT case, as the table
+says. It is not a test of the other gates: no trial forged a beacon,
+guessed a code, or ran with `--no-lan` (T4 is the trial for that).
 
 Still open across the gates: whether multicast on loopback works on CI's
 Linux and macOS runners. Until a CI run shows it, these tests are known
@@ -434,6 +443,11 @@ off, no DHCP server.
   from a terminal, and which process the prompt names, is **to verify**,
   on the Mac used for trials. If it does, the first drop may stall on a
   dialog, and the CLI should say so.
+  *What T1 found (2026-12-10):* no prompt appeared, in the probe or in
+  the runs. Warp, the terminal the CLIs ran from, already had Local
+  Network access, granted at some earlier time, so that grant most
+  likely explains it. Whether `node` from a terminal without that grant
+  is prompted is still **to verify**.
 - **Which interfaces.** Every up, non-loopback interface with a private
   or link-local IPv4 address. A VPN's tunnel interface may carry a
   private address onto a network that is not local, so the build skips
@@ -453,6 +467,12 @@ off, no DHCP server.
   that interface's address. So a machine not hearing its own beacon
   says nothing about whether the other machine hears it, and
   `scratch-lan-probe.js` reports the two apart.
+  *What T1 found (2026-12-10):* the Mac's probe heard itself that time,
+  and reached the Linux machine both ways over en0's Wi-Fi network. The
+  probe does not say which interface its own beacon came back on (it
+  also beaconed on `bridge100`), so why en0 did not loop back on
+  2026-12-08 is still open. It did not stop the other machine hearing
+  the Mac.
 - **Virtual machines' bridges.** On the same Mac, `lanInterfaces` also
   chose `bridge100` (192.168.64.1/24), the bridge macOS creates for
   local virtual machines. It is a private address on a real local
@@ -460,6 +480,9 @@ off, no DHCP server.
   beacons go to the VMs too, and a VM running Adhal could pair. Whether
   to skip bridges by name, as tunnels are, is to decide; T1 records
   which interfaces each machine chose (the probe prints them).
+  *What T1 found (2026-12-10):* the Mac's probe chose en0 and
+  `bridge100`, so the trials' beacons most likely went to the VM bridge
+  too. Every trial still paired with the other machine. Still to decide.
 - **IPv6: not in v1 unless T1 or T2 shows a need** (decided
   2026-12-07). Almost every LAN, a phone hotspot with no uplink
   included, hands out IPv4 addresses, so IPv4 reaches the cases §1 is

@@ -30,6 +30,7 @@ the protocol lives in one place.
 | `reader.js` | `MessageReader`: reassembles handshake messages by byte count |
 | `attempts.js` | `AttemptCap`: counted failures, the backoff, and the sender's memory of `sid` values (PROTOCOL §6) |
 | `swarm.js` | Hyperswarm: `createSwarm`, and `acceptOnce` / `connectOnce`, which find a peer and run the handshake with each candidate. Also the relay: offered only after a failed punch, a relay the peer names refused on request, and which connections went through one |
+| `lan.js` | LAN discovery: the receiver's UDP multicast beacon and TCP listener, the sender's dials, each connection's Noise session, and the caps on what a beacon can make the sender do ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)) |
 | `relay-key.js` | `parseRelayKey`: a relay's public key, from hex or z-base-32 |
 | `stream-handshake.js` | The same handshake over one already-connected stream, with no swarm |
 | `frame.js` | Length-prefixed framing with a size cap, and nothing else |
@@ -140,6 +141,26 @@ shape:
 - **The two timeouts say different things.** `ERR_NO_PEER` means nobody
   connected; `ERR_NO_HANDSHAKE` means peers connected and none completed,
   which points at the handshake rather than the DHT.
+
+**The LAN path: `lan.js`.** With `lan` on, which the CLIs make the
+default, a drop also looks for its peer on the local network, in
+parallel with the DHT, and the first path to pair wins. The receiver
+beacons about once a second to the group 239.255.65.68, UDP port 16708,
+TTL 1, on each up interface with a private or link-local IPv4 address
+(skipping those named like VPN tunnels), and listens on TCP only on
+those addresses. The sender queries once, and dials a beacon's source
+address only when it is on the subnet of one of its interfaces, at most
+16 times per drop and 4 at once. Each connection gets a Noise session
+under the drop's own announce keypair and is handed to the same
+`'connection'` handler as a Hyperswarm one, so the deadline, the
+`AttemptCap`, the backoff, and `declineLate` are shared. A peer that
+reaches the receiver over both paths is recognized by its key, and its
+second connection is closed without a word rather than told
+`ERR_DROP_TAKEN` (LAN-DISCOVERY §5). The receiver's `onAnnounced` comes
+with `path`: `lan` once the first beacon is out, so with no DHT the code
+shows in milliseconds. Neither path's failure ends a drop the other can
+still complete. The wire is LAN-DISCOVERY §4, and what it exposes is
+THREAT-MODEL §9.
 
 ## Without a swarm: `stream-handshake.js`
 
@@ -284,7 +305,11 @@ refusals. Everything branches on `.code`, so that is the contract.
 - **Environment:** `ADHAL_BOOTSTRAP` (validated in `env.js`, and never
   echoed), `ADHAL_JOIN_TIMEOUT` (receiver 30 s, sender 120 s),
   `ADHAL_REFRESH_INTERVAL`, `ADHAL_MAX_SIZE` (`0` is no limit),
-  `ADHAL_NO_PROGRESS`, `ADHAL_QR_WIDE`, and `ADHAL_INSECURE_OPAQUE_CODE`.
+  `ADHAL_NO_PROGRESS`, `ADHAL_QR_WIDE`, `ADHAL_INSECURE_OPAQUE_CODE`, and
+  `ADHAL_LAN` (`off`, or `loopback:<port>` for tests; `--no-lan` wins
+  over it).
+- **LAN discovery** is on in both, and `--no-lan` turns it off: no LAN
+  socket and no packet.
 
 The loopback CLIs, `send.js` and `receive.js`, are test-only. They are not
 in `bin`, and `--help` says so.
@@ -329,7 +354,8 @@ find . -name '*.js' -not -path './node_modules/*' -exec file {} + | grep -v text
 
 ## Measured on real networks
 
-Drops between two machines on the public DHT. A single drop is a
+Drops between two machines, on the public DHT unless the row says
+otherwise. A single drop is a
 success, not a rate: a rate comes from `scratch-trials.js`, or through
 the CLIs from `tools/cli-trials.js`
 ([`MEASURING-TRANSFER-RELIABILITY.md`](MEASURING-TRANSFER-RELIABILITY.md)).
@@ -337,6 +363,8 @@ Newest first.
 
 | Date | What | Path | Result |
 | --- | --- | --- | --- |
+| 2026-12-20, from 20:52 | Protocol v2, through the CLIs: LAN discovery over one cable, T1's second part (LAN-DISCOVERY §7). 6 trials of 10 MB with `tools/cli-trials.js` (135 s slots), run A Linux → macOS, run B macOS → Linux, 3 each, with `--no-environment`. Both logged `eb84920`, clean. JSON, environment, and the firewall diagnosis: [`docs/trials/20261221T0223Z`](trials/20261221T0223Z/direct-cable/ENVIRONMENT.md) | One Ethernet cable between the two, no DHCP server, each machine on a 169.254 address it chose itself (Linux because its connection for that port is set to link-local). No network shared but the cable, so no DHT | **6 of 6 in both roles,** every one `path=lan(link-local)`: IPv4 link-local carries a drop. Connects 0.2 to 0.4 s, transfers 0.4 s, 24 to 29 MB/s. A first attempt, 0 of 2 with no candidate, was a Linux firewall not running the rules `ufw status` listed; `ufw reload` fixed it |
+| 2026-12-10, 18:08–19:43 | Protocol v2, through the CLIs: LAN discovery with no internet, T1 (LAN-DISCOVERY §7). 40 trials of 10 MB with `tools/cli-trials.js` (135 s slots), run A Linux → macOS, run B macOS → Linux, 20 each. Both logged `12e8e0f`, clean. JSON and environment: [`docs/trials/20261211T0208Z`](trials/20261211T0208Z/LAN-trial/ENVIRONMENT.md) | Both machines on one eero mesh's Wi-Fi, its uplink disconnected, so no DHT | **40 of 40 in both roles,** every one paired over the LAN (`path=lan(private)`), one candidate each. The code was ready within 0.3 s on `path: lan`. Connect medians 0.5 s and 0.7 s, against 3.0 s for DHT rendezvous on 2026-10-18. Throughput about 1.1 and 1.4 MB/s, the Wi-Fi's, as the cable run later showed |
 | 2026-12-04, 17:54–20:35 | Protocol v2, through the CLIs: two randomized NATs, through sluice with its caps set. 40 trials of 10 MB with `tools/cli-trials.js` (240 s slots), run A macOS → Linux, run B Linux → macOS, 20 each, with `--relay=<key>` on macOS only, and `tools/relay-trace-preload.js` loaded on both. Both logged `faa17f1`, clean, with matched dependencies. JSON, environment, sluice's command line, its pairing log with the addresses replaced, and both machines' traces: [`docs/trials/20261205T0154Z`](trials/20261205T0154Z/starlink-cgnat-vpn-on-ubuntu-to-vpn-comcast-on-macos-relay/ENVIRONMENT.md) | Both machines on ProtonVPN, both exits randomized: Linux over Starlink through US-CA#608, macOS over the eero through US-CA#1005. Sluice, the code published as `sluice-relay` 0.1.0 per its operator, with `--max-pairing-bytes 30MB --max-pairing-time 10m --max-sessions-per-ip 32 --max-pairings-per-ip 16 --ip-rate 128/10m`, the pairing log on, on the same DigitalOcean server | **39 of 40 in both roles.** Run A 19/20, run B 20/20. Every drop went through the relay, each with one pairing. **The caps cut no pairing and refused no session:** the largest pairing carried 19.69 MB (66% of the byte cap), the longest that completed lasted 38.3 s, and each address held one session at a time. `waitForOwnPunch` acted in 8 drops, waits of 636 ms to 2.24 s matching the trace to within 5 ms, and no relayed connection closed early. Connects 5.8 to 22.0 s. The one failure, run A trial 5, was path loss: nothing from the Mac reached sluice after 7.9 s into the pairing, so Linux's file stopped at 8.65 MB, and Linux's link with sluice timed out about 15 s later. Sluice forwarded all it received. The `Duplicate connection` fix was not exercised, since no punch succeeded |
 | 2026-12-01, 18:49–21:30 | Protocol v2, through the CLIs: two randomized NATs, through sluice, the first run with `waitForOwnPunch`. 40 trials of 10 MB with `tools/cli-trials.js` (240 s slots), run A macOS → Linux, run B Linux → macOS, 20 each, with `--relay=<key>` on macOS only, and `tools/relay-trace-preload.js` loaded on both. Both logged `06da90c`, clean, with matched dependencies. JSON, environment, sluice's pairing log with the addresses replaced, and both machines' traces: [`docs/trials/20261202T0249Z`](trials/20261202T0249Z/starlink-cgnat-vpn-on-ubuntu-to-vpn-comcast-on-macos-relay/ENVIRONMENT.md) | Both machines on ProtonVPN, both exits randomized: Linux over Starlink through US-CA#261, macOS over the eero through US-CA#893. Sluice, with the pairing log on, on the same DigitalOcean server | **39 of 40 in both roles,** against 35 and 36 of 40 through sluice without the fix on 2026-11-27. Run A 19/20, run B 20/20. Every drop went through the relay, each with one pairing, and no relayed connection closed early (2026-11-27: 25, in 4 trials). The fix acted in 8 drops: in each, Hyperswarm's tie-break would have discarded the relayed connection for Linux's own punch, which was still going. Instead the connection waited 48 ms to 1.86 s, the punch aborted, and the relayed connection carried the drop; `punchWaitMs` matches the trace to within 2 ms. Connects 5.7 to 17.5 s (2026-11-27: up to 96.0 s). The 0-against-4 difference in trials with early closes is within chance alone (p ≈ 0.12); the trace is what ties it to the fix. The one failure, run A trial 17, was lost mid-file with loss both ways: about 21% of what the Mac sent never reached sluice, and only 0.16 MB of Linux's 0.68 MB of acknowledgments did. The `Duplicate connection` fix was not exercised, since no punch succeeded |
 | 2026-11-27, 17:01–19:43 | Protocol v2, through the CLIs: one randomized NAT, through sluice, with the relay trace. 40 trials of 10 MB with `tools/cli-trials.js` (240 s slots), run A macOS → Linux, run B Linux → macOS, 20 each, with `--relay=<key>` on macOS only, and `tools/relay-trace-preload.js` loaded on both. Both logged `e782edb`, clean, with matched dependencies. The pair the `Duplicate connection` fix needs. JSON, environment, sluice's pairing log with the addresses replaced, and the traces: [`docs/trials/20261128T0101Z`](trials/20261128T0101Z/starlink-cgnat-vpn-on-ubuntu-to-vpn-comcast-on-macos-relay/ENVIRONMENT.md) | Both machines on ProtonVPN: Linux over Starlink through US-CA#886, randomized; macOS over the eero through US-CA#899, consistent and port-preserving. Sluice 0.1.0, the same process as the run before, on the same DigitalOcean server | **40 of 40.** 28 connected directly, 12 through the relay. The trace found what closes relayed attempts before the handshake: Hyperswarm's tie-break for duplicate connections, on the side without `--relay`. There a relayed connection arrives as a server connection while that side's own punch is still going, and Hyperswarm keeps one by key order alone. All 17 early closes, in 8 drops of run B, were relayed connections it destroyed 1 to 5 ms after the relay paired them, each for a dial that hadn't connected, and the key order predicts all 15 drops that reached the relay before a punch succeeded. Those dials connected because the Mac's exit was consistent, so none failed. Fix drafted 2026-11-29 (`waitForOwnPunch`, reported as `punchWaitMs`). The `Duplicate connection` fix never triggered (`duplicatesRefused` 0). The Mac's multi-second RTTs and thousands of retransmits appeared on direct trials too, so they aren't the relay's |

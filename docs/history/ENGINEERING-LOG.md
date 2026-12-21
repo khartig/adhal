@@ -20,7 +20,8 @@ The ones most likely to mislead:
 - *The error-code table* mirrors [`../PROTOCOL.md`](../PROTOCOL.md) §10
   as it was in W15. §10 is the normative list.
 - *"Shipped today"*, *"not yet built"*, and the like are as of the section
-  they appear in. D7 and LAN discovery are still not built; resume is.
+  they appear in. D7 is still not built; resume is, and so is LAN
+  discovery (2026-12-08, [`../LAN-DISCOVERY.md`](../LAN-DISCOVERY.md)).
 - References to `ARCHITECTURE.md` sections mean this file.
 
 **Numbering.** `D1`-`D7` are the data-path steps below. `W1`-`Wn` are work

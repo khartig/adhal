@@ -76,9 +76,15 @@ What to know before using it:
   racy checks there (Q-07).
 
 Not released yet: LAN discovery, which finds the peer on the local
-network with no DHT needed. It is built on main and its gates hold on one
-machine; real-network trials come before a release claims it
-([`docs/LAN-DISCOVERY.md`](docs/LAN-DISCOVERY.md)). The optional relay, `--relay=<key>`,
+network with no DHT needed, so two machines can drop a file with no
+internet. It is built on main, and its gates hold on one machine. In its
+first real-network trial, between a Mac and a Linux machine with no
+internet, drops paired over the local network: 40 of 40 on one Wi-Fi
+network, and 6 of 6 over one Ethernet cable joining the two directly,
+once a Linux firewall that had stopped the first attempt was reloaded.
+Three more trials come before a release claims it: with the
+internet up, on an isolated network, and with `--no-lan`
+([`docs/LAN-DISCOVERY.md`](docs/LAN-DISCOVERY.md) §7). The optional relay, `--relay=<key>`,
 connects through a relay you name when a direct connection fails. It
 left experimental on 2026-12-05: all six of its merge gates are met
 ([`THREAT-MODEL.md`](docs/THREAT-MODEL.md) §8), and with both NATs
