@@ -15,7 +15,7 @@ Run by Claude: Machine 1 locally, under `caffeinate -i`; Machine 2 over SSH on t
 
 ## The network
 
-LAN: the eero mesh's main Wi-Fi, both machines on it (not the guest network). Its uplink was connected: both machines' environment probes reached the DHT, and saw a consistent, port-preserving, firewalled NAT with 16 samples each. What the uplink is was not rechecked for this run
+LAN: the eero mesh's main Wi-Fi, both machines on it (not the guest network). Its uplink was connected: both machines' environment probes reached the DHT, and saw a consistent, port-preserving, firewalled NAT with 16 samples each. The uplink is Comcast, whose service at this location had been poor for several days, as it often is there and for other Comcast subscribers nearby: most likely the connection drops and comes back. The records do not show an outage during the run. The LAN path does not use the uplink, but the race against the DHT, and so the claim that the LAN path won it, ran on that uplink
 The cable from the direct-cable run (docs/trials/20261221T0223Z) was unplugged, per the operator, and before the run Machine 1's en7 had no address and Machine 2 had no address but its Wi-Fi's, so the Wi-Fi was the only network the two shared
 Pre-flight: `scratch-lan-probe.js --seconds 15` on both at once, finished at 09:20:52 PST, 7 minutes before the first slot ([`preflight-probe-mac.txt`](preflight-probe-mac.txt), [`preflight-probe-linux.txt`](preflight-probe-linux.txt)). Each heard itself and reached the other both ways. Machine 1 chose en0 and `bridge100`, as in T1; Machine 2, wlp4s0b1
 Addresses: both sides saw the other at a private IPv4 address (`remoteKind: private`) on every trial. The addresses themselves were not recorded

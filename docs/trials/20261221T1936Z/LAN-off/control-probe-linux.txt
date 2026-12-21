@@ -1,0 +1,11 @@
++0.0s host linux 7.0.0-44-generic, node v24.24.0
++0.0s interface wlp4s0b1: a private address, netmask 255.255.252.0
++0.0s beaconing, and listening for connections
++0.0s listening for beacons, and dialing what it hears
++0.0s heard and reached itself (dialer): multicast loops back here. Says nothing about the network
++0.9s REACHED another machine (5fdcb8e41c57...) at a private address, as the dialer: its Noise session opened
++0.9s REACHED another machine (5fdcb8e41c57...) at a private address, as the listener: its Noise session opened
+
++5.0s === RESULT ===
+heard itself: yes
+reached 5fdcb8e41c57...: as dialer and listener, both ways: ready for a LAN trial

@@ -8,7 +8,9 @@ passed with no internet: 40 of 40 drops over one Wi-Fi network on
 2026-12-10, and 6 of 6 over one cable between the two machines, on IPv4
 link-local addresses, on 2026-12-20. T2 passed with the internet up:
 40 of 40, every one paired over the LAN, connect median 0.5 s, on
-2026-12-21. T3 and T4 come next.** This is
+2026-12-21. T4 passed the same day: with `--no-lan` on both machines, 40
+of 40 drops over the DHT and no packet to the group in either capture.
+T3 comes next.** This is
 Stage 3's second step ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md)
 §8). As with the relay, the constraints come before the code (§3 there).
 The decisions below were made on 2026-12-07. Everything marked
@@ -330,8 +332,10 @@ copy of the file, failed its test, and was taken out.
 | 6 | `gate 6:` a real drop with both paths reaching the receiver before it pairs, nothing counted or declined; and three tests driving the sender's runs in a fixed order with in-memory connections | receiver declines its own peer; no hold; no release for a key that confirmed; held reservations released on failure | |
 
 On a real network, T1 (§7) shows gate 5's no-DHT case, as the table
-says. It is not a test of the other gates: no trial forged a beacon,
-guessed a code, or ran with `--no-lan` (T4 is the trial for that).
+says, and T4 shows gate 4: with `--no-lan` on both machines, captures
+on both saw no packet to the group in 40 drops. The trials are not
+tests of the other gates: no trial forged a beacon or guessed a code,
+and none had a sender reach the receiver over both paths.
 
 Still open across the gates: whether multicast on loopback works on CI's
 Linux and macOS runners. Until a CI run shows it, these tests are known
@@ -369,13 +373,25 @@ each run is planned.
   ([`trials/20261221T1728Z/LAN-internet-up`](trials/20261221T1728Z/LAN-internet-up/ENVIRONMENT.md)).
   No drop failed. The LAN path won every race, so this run does not
   show the DHT path pairing these machines, and no sender connected
-  over both paths (gate 6). T4's `--no-lan` drops, on the same networks,
-  are the DHT-only comparison.
+  over both paths (gate 6). T4's `--no-lan` drops, on the same networks
+  two hours later, are the DHT-only comparison: connect medians 4.3 s
+  and 12.5 s, and the code shown after 6 to 8 s, against 0.5 s and
+  0.24 s here.
 - **T3, isolated LAN.** The 2026-10-19 guest and main Wi-Fi pair, with
   `--relay`. Passes with no regression: the relay still connects it, and
   the LAN path neither helps nor delays.
 - **T4, off.** T2's pair with `--no-lan` on both ends and a packet
   capture on each: no packet to the group.
+  *Run.* 2026-12-21, after T2, with the harness's new `--no-lan`: 40 of
+  40 over the DHT, and in captures on all interfaces of both machines,
+  from before the run to after it, no packet to the group or to port
+  16708 until a control probe ran at the end, which both captured
+  ([`trials/20261221T1936Z/LAN-off`](trials/20261221T1936Z/LAN-off/ENVIRONMENT.md)).
+  Passes. In run B, the Mac's hole punch through the address the two
+  share failed in 9 of 20 drops, and each waited 4.4 to 10.4 s for it,
+  which is why that direction's connect median was 12.5 s. The uplink,
+  Comcast, had been unreliable for days, so the DHT
+  figures are that week's and may be slower than usual.
 
 ### T1, step by step
 

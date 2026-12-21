@@ -83,9 +83,11 @@ internet, drops paired over the local network: 40 of 40 on one Wi-Fi
 network, and 6 of 6 over one Ethernet cable joining the two directly,
 once a Linux firewall that had stopped the first attempt was reloaded.
 With the internet up, all 40 of 40 drops paired over the local network,
-with a median connect of 0.5 s, against about 3 s for DHT rendezvous. Two more
-trials come before a release claims it: on an isolated network, and
-with `--no-lan`
+with a median connect of 0.5 s. With `--no-lan` on both ends, the same
+two machines paired over the DHT, on an internet connection that was
+unreliable that week, in medians of 4.3 s and 12.5 s, and
+packet captures on both saw no LAN discovery packet in 40 drops. One
+more trial comes before a release claims it, on an isolated network
 ([`docs/LAN-DISCOVERY.md`](docs/LAN-DISCOVERY.md) §7). The optional relay, `--relay=<key>`,
 connects through a relay you name when a direct connection fails. It
 left experimental on 2026-12-05: all six of its merge gates are met
