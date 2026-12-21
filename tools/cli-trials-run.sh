@@ -51,10 +51,14 @@ Options:
   --note <text>        what this machine cannot detect about its network, e.g.
                        "eero firewall on, default rules". Repeatable.
   --lookup-isp         record this machine's ISP; sends its public address to a DNS lookup
+  --no-environment     skip the environment probe on both machines. It uses the
+                       public DHT, so use it on a network with no internet.
+                       Copied into the command printed for the other machine.
   --plan               print the schedule and the file names, and exit
   -h, --help           this text
 
-Anything after -- is passed to tools/cli-trials.js as is.
+Anything after -- is passed to tools/cli-trials.js as is, on this machine only:
+it is not copied into the command printed for the other machine.
 EOF
 }
 
@@ -73,6 +77,7 @@ MODE=dir
 FILE=/tmp/test.bin
 RUN_ROOT="$HOME/trials"
 LOOKUP_ISP=0
+NO_ENVIRONMENT=0
 PLAN_ONLY=0
 NOTES=()
 EXTRA=()
@@ -90,6 +95,7 @@ while [ $# -gt 0 ]; do
     --run-root) RUN_ROOT="${2:-}"; shift 2 ;;
     --note) [ $# -ge 2 ] || die "--note needs a value"; NOTES+=(--note "$2"); shift 2 ;;
     --lookup-isp) LOOKUP_ISP=1; shift ;;
+    --no-environment) NO_ENVIRONMENT=1; shift ;;
     --plan) PLAN_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; EXTRA=("$@"); break ;;
@@ -158,6 +164,7 @@ OTHER_CMD="tools/cli-trials-run.sh --machine $OTHER --config $CONFIG --start $ST
 [ "$TRIALS" = 20 ] || OTHER_CMD="$OTHER_CMD --trials $TRIALS"
 [ "$SLOT" = 135 ] || OTHER_CMD="$OTHER_CMD --slot $SLOT"
 [ "$GAP" = 300 ] || OTHER_CMD="$OTHER_CMD --gap $GAP"
+[ "$NO_ENVIRONMENT" = 0 ] || OTHER_CMD="$OTHER_CMD --no-environment"
 
 COMMIT=$(git -C "$REPO_ROOT" rev-parse --short=12 HEAD 2> /dev/null || echo unknown)
 DIRTY=""
@@ -219,6 +226,7 @@ run () {
   local args=(--role "$role" --seed "$seed" --trials "$TRIALS" --slot "$SLOT" --start-epoch "$start" --out "$out.json")
   if [ "$role" = sender ]; then args+=(--file "$FILE"); else args+=(--mode "$MODE"); fi
   [ "$LOOKUP_ISP" = 1 ] && args+=(--lookup-isp)
+  [ "$NO_ENVIRONMENT" = 1 ] && args+=(--no-environment)
   echo "--- run $(basename "$out"): $role, seed $seed"
   # The run's exit status is not what this script reports: a failing trial
   # is a result, not an error. Each run's own summary says how it went.
