@@ -1,0 +1,16 @@
+sudo ufw status verbose
+[sudo] password for kevin: 
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+3389/tcp                   ALLOW IN    192.168.1.0/24            
+3389/tcp                   DENY IN     Anywhere                  
+16708/udp                  ALLOW IN    Anywhere                   # UDP 16708
+32768:60999/tcp            ALLOW IN    Anywhere                   # ephemeral TCP
+3389/tcp (v6)              DENY IN     Anywhere (v6)             
+16708/udp (v6)             ALLOW IN    Anywhere (v6)              # UDP 16708
+32768:60999/tcp (v6)       ALLOW IN    Anywhere (v6)              # ephemeral T

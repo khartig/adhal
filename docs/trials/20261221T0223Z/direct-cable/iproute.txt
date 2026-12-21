@@ -1,0 +1,5 @@
+ip route
+default via 192.168.4.1 dev wlp4s0b1 proto dhcp src 192.168.4.60 metric 600 
+169.254.0.0/16 dev ens9 proto kernel scope link src 169.254.138.220 metric 100 
+192.168.4.0/22 dev wlp4s0b1 proto kernel scope link src 192.168.4.60 metric 600 
+224.0.0.0/4 dev ens9 proto static scope link metric 100 

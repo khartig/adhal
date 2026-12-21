@@ -339,6 +339,14 @@ each run is planned.
   few drops with the two machines joined by one cable and no DHCP
   server, to see whether both get IPv4 link-local addresses. If they do
   not, that is the need that would bring IPv6 into v1 (§8).
+  *Run.* On one eero mesh with its uplink disconnected, 2026-12-10:
+  40 of 40, all over the LAN
+  ([`trials/20261211T0208Z/LAN-trial`](trials/20261211T0208Z/LAN-trial/ENVIRONMENT.md)).
+  Over one cable, 2026-12-20: 6 of 6, all `path=lan(link-local)`, after
+  a first attempt that a Linux firewall stopped
+  ([`trials/20261221T0223Z/direct-cable`](trials/20261221T0223Z/direct-cable/ENVIRONMENT.md)).
+  Each machine chose its own 169.254 address, but on Linux only because
+  its connection for that port was set to link-local (§8).
 - **T2, internet up, one LAN.** As T1, with the uplink. Passes with the
   LAN path pairing in most drops and no drop failing that a DHT-only
   drop would have completed. Its connect times go against 2026-10-18's
@@ -371,7 +379,12 @@ Before the uplink goes:
      accept incoming connections: allow;
    - on Linux, the firewall must let in UDP to port 16708 (the group)
      and TCP from the LAN on any port, since the listener's port is
-     random per drop. Write down the rule added, in ENVIRONMENT.md;
+     random per drop. Write down the rule added, in ENVIRONMENT.md.
+     Then check that the kernel runs it: `sudo nft list ruleset` must
+     show `udp dport 16708 accept` in the IPv4 table. On 2026-12-20
+     `ufw status` listed both rules while the kernel ran neither, until
+     `sudo ufw reload`. On Linux, a probe that does not hear itself is
+     the sign;
    - the probe's other hints: client isolation on the access point, or
      a VPN whose interface took the route.
 4. **The file** each sends, `/tmp/test.bin`, is made by
@@ -385,9 +398,10 @@ LAN and its DHCP stay up):
    prints on machine 2:
 
    ```bash
-   tools/cli-trials-run.sh --machine 1 --config <name> -- --no-environment
+   tools/cli-trials-run.sh --machine 1 --config <name> --no-environment
    ```
 
+   The command it prints for machine 2 carries `--no-environment` too.
    `--no-environment` because the environment probe uses the public
    DHT; how it fails with no internet is not known, and its record would
    say nothing about the LAN. ENVIRONMENT.md's network fields are then
@@ -455,7 +469,18 @@ off, no DHCP server.
   server, such as two machines joined by one cable: IPv6 link-local
   addresses are always there, while IPv4 link-local (169.254.0.0/16)
   depends on the OS's configuration (**to verify** on the Linux used for
-  trials). T1 should include that case, so the data decides. Adding it
+  trials). T1 should include that case, so the data decides.
+  *What T1 found (2026-12-20):* over one cable, six drops paired over
+  IPv4 link-local addresses that each machine chose for itself. macOS
+  needed no configuration. Ubuntu 24.04 chose its address only because
+  NetworkManager's connection for that port is set to
+  `ipv4.method: link-local`; a new wired connection defaults to DHCP
+  (`auto`), and whether that falls back to a 169.254 address when no
+  DHCP server answers was not tested. So IPv4 link-local works between
+  these two with one setting on Linux, and not yet shown with none.
+  *Decided 2026-12-20: IPv6 is not needed now.* A cable with no DHCP
+  server is the one case it would add, and IPv4 link-local covers it
+  with that setting. Adding it
   later changes no byte of the beacon (§4).
 - **The spoofed-source beacon.** On a LAN, UDP source addresses can be
   forged, so a beacon can name another host on the subnet. Gate 3 bounds

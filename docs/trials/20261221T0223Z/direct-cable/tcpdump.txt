@@ -1,0 +1,16 @@
+sudo tcpdump -ni ens9 udp port 16708 -c 10
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on ens9, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+20:07:29.407484 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:30.408564 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:31.410655 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:32.412896 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:33.411090 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:34.412975 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:35.414068 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:36.416773 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:37.414807 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+20:07:38.421507 IP 169.254.83.56.60660 > 239.255.65.68.16708: UDP, length 45
+10 packets captured
+10 packets received by filter
+0 packets dropped by kernel

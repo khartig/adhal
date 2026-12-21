@@ -1,0 +1,47 @@
+Run on 2026-12-20, about 20:45 PST, after `sudo ufw reload` on Linux.
+Linux commands were run over SSH from the Mac (Wi-Fi), while the Mac's
+`node engine/scratch-lan-probe.js --seconds=30` ran. Both machines' Wi-Fi was on.
+
+=== Linux: a plain Python receiver joined to the group, 5 s each
+
+--- python, joined on 169.254.138.220
+got 45 bytes from ('169.254.83.56', 54809) b'adhal-lan'
+--- python, joined on 192.168.4.60
+got 45 bytes from ('192.168.4.27', 51764) b'adhal-lan'
+
+Before the reload, the same receivers got nothing in 10 s, and over 10 s
+the counters read IpExtInMcastPkts +19, UdpInDatagrams +1, UdpNoPorts +0:
+multicast reached the IP layer and was dropped before UDP.
+
+=== Linux probe, alongside the Mac's
+
+node engine/scratch-lan-probe.js --seconds=12 --show-addresses
++0.0s host linux 7.0.0-44-generic, node v24.24.0
++0.0s interface wlp4s0b1: 192.168.4.60, netmask 255.255.252.0
++0.0s interface ens9: 169.254.138.220, netmask 255.255.0.0
++0.0s beaconing, and listening for connections
++0.0s listening for beacons, and dialing what it hears
++0.0s heard and reached itself (dialer): multicast loops back here. Says nothing about the network
++0.1s REACHED another machine (6a642b65a0e8...) at 169.254.83.56, as the listener: its Noise session opened
++0.7s REACHED another machine (6a642b65a0e8...) at 169.254.83.56, as the dialer: its Noise session opened
+
++12.0s === RESULT ===
+heard itself: yes
+reached 6a642b65a0e8...: as listener and dialer, both ways: ready for a LAN trial
+
+=== Mac probe
+
+node engine/scratch-lan-probe.js --seconds=30
++0.0s host darwin 27.0.0, node v24.22.1
++0.0s interface en0: a private address, netmask 255.255.252.0
++0.0s interface bridge100: a private address, netmask 255.255.255.0
++0.0s interface en7: a link-local address, netmask 255.255.0.0
++0.0s beaconing, and listening for connections
++0.0s listening for beacons, and dialing what it hears
++0.1s heard and reached itself (dialer): multicast loops back here. Says nothing about the network
++2.4s REACHED another machine (72563d3fd947...) at a link-local address, as the dialer: its Noise session opened
++3.0s REACHED another machine (72563d3fd947...) at a link-local address, as the listener: its Noise session opened
+
++30.0s === RESULT ===
+heard itself: yes
+reached 72563d3fd947...: as dialer and listener, both ways: ready for a LAN trial
