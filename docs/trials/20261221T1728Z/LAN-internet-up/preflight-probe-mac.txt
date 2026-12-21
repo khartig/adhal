@@ -1,0 +1,12 @@
++0.0s host darwin 27.0.0, node v24.22.1
++0.0s interface en0: a private address, netmask 255.255.252.0
++0.0s interface bridge100: a private address, netmask 255.255.255.0
++0.0s beaconing, and listening for connections
++0.0s listening for beacons, and dialing what it hears
++0.1s heard and reached itself (dialer): multicast loops back here. Says nothing about the network
++0.1s REACHED another machine (64ca209cc7eb...) at a private address, as the listener: its Noise session opened
++0.1s REACHED another machine (64ca209cc7eb...) at a private address, as the dialer: its Noise session opened
+
++15.0s === RESULT ===
+heard itself: yes
+reached 64ca209cc7eb...: as listener and dialer, both ways: ready for a LAN trial

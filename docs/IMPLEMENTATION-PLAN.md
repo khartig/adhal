@@ -386,7 +386,9 @@ The order from here:
    one machine (LAN-DISCOVERY §6). T1, no internet, passed: 40 of 40
    over one Wi-Fi network (2026-12-10), and 6 of 6 over one cable on
    IPv4 link-local addresses (2026-12-20), so IPv6 is not needed now
-   (LAN-DISCOVERY §8). Next: T2 to T4 (LAN-DISCOVERY §7), and the gaps §6
+   (LAN-DISCOVERY §8). T2, internet up, passed: 40 of 40 over the LAN,
+   connect median 0.5 s (2026-12-21). Next: T3 and T4 (LAN-DISCOVERY
+   §7), and the gaps §6
    there names, before a release claims it. Decided on 2026-12-07: on by default, in
    parallel with the DHT, with `--no-lan`; Adhal's own UDP multicast
    beacon rather than mDNS; specified additively and versioned on its

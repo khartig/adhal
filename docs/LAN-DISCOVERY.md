@@ -6,7 +6,9 @@
 one machine (§6, "Where the gates stand"). On real networks, T1 (§7)
 passed with no internet: 40 of 40 drops over one Wi-Fi network on
 2026-12-10, and 6 of 6 over one cable between the two machines, on IPv4
-link-local addresses, on 2026-12-20. T2 to T4 come next.** This is
+link-local addresses, on 2026-12-20. T2 passed with the internet up:
+40 of 40, every one paired over the LAN, connect median 0.5 s, on
+2026-12-21. T3 and T4 come next.** This is
 Stage 3's second step ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md)
 §8). As with the relay, the constraints come before the code (§3 there).
 The decisions below were made on 2026-12-07. Everything marked
@@ -360,6 +362,15 @@ each run is planned.
   LAN path pairing in most drops and no drop failing that a DHT-only
   drop would have completed. Its connect times go against 2026-10-18's
   DHT-only median of 3.0 s, which is the measure of the second goal (§1).
+  *Run.* On the same eero mesh with its uplink connected, 2026-12-21:
+  40 of 40, every one paired by LAN discovery, though both machines
+  reached the DHT. Connect median 0.5 s in both directions, against
+  3.0 s
+  ([`trials/20261221T1728Z/LAN-internet-up`](trials/20261221T1728Z/LAN-internet-up/ENVIRONMENT.md)).
+  No drop failed. The LAN path won every race, so this run does not
+  show the DHT path pairing these machines, and no sender connected
+  over both paths (gate 6). T4's `--no-lan` drops, on the same networks,
+  are the DHT-only comparison.
 - **T3, isolated LAN.** The 2026-10-19 guest and main Wi-Fi pair, with
   `--relay`. Passes with no regression: the relay still connects it, and
   the LAN path neither helps nor delays.
