@@ -594,9 +594,10 @@ relay. Adhal still depends on no particular relay.
 **Built on 2026-12-08, not released.** The design was accepted on
 2026-12-07 ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)). The gates below hold
 on one machine (§9.4). Real-network trials T1 (no internet,
-2026-12-10 and 2026-12-20), T2 (internet up), and T4 (`--no-lan`, both
-2026-12-21) passed, and the LAN path is outside what any release claims
-until T3 has run too. As with the relay (§8), the
+2026-12-10 and 2026-12-20), T2 (internet up), T3 (isolated networks,
+with a relay), and T4 (`--no-lan`; the last three on 2026-12-21)
+passed. No release includes the LAN path yet, so none claims it. As
+with the relay (§8), the
 constraints are written down before the code, because the LAN is the
 easiest place to give back what §4 protects: a beacon that carried a
 device name would make every drop from one machine recognizable to
@@ -713,8 +714,8 @@ others:
    `ERR_DROP_TAKEN` to itself and nothing counted.
 
 Real-network trials, T1 to T4 in LAN-DISCOVERY §7, come after the gates
-and before the LAN path is part of what a release claims. T1, T2, and
-T4 passed; T3 has not run.
+and before the LAN path is part of what a release claims. All four
+passed, the last, T3, on 2026-12-21.
 
 ---
 

@@ -1,0 +1,15 @@
++0.0s host darwin 27.0.0, node v24.22.1
++0.0s interface en0: a private address, netmask 255.255.255.0
++0.0s interface bridge100: a private address, netmask 255.255.255.0
++0.0s beaconing, and listening for connections
++0.0s listening for beacons, and dialing what it hears
++0.1s heard and reached itself (dialer): multicast loops back here. Says nothing about the network
+
++30.0s === RESULT ===
+heard itself: yes
+reached another machine: NO
+  Was the probe running on the other machine at the same time, on the same network?
+  If both say NO: multicast is not crossing the network. Guest or "client isolation" Wi-Fi drops it, and so
+    do some access points with multicast filtering. Or a firewall on either machine drops UDP port 16708.
+  On macOS: allow the terminal app under Local Network, and if asked, let node accept incoming connections.
+  On Linux: allow UDP 16708 in and TCP in on the ephemeral range (for example, check `sudo ufw status`).

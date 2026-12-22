@@ -413,8 +413,11 @@ much the relay matters.
   main Wi-Fi behind one eero Pro 6E, is 0 of 20 in both directions
   (2026-10-19): the punch through their shared address failed. That
   address is an Xfinity gateway's, in router mode in front of the eero,
-  so it was not hairpinned, and only a relay connects that pair. The
-  other tools have not been run on it;
+  so it was not hairpinned, and only a relay connects that pair. One
+  did on 2026-12-21: through sluice, 40 of 40 drops paired, though 13
+  of 20 transfers from the Mac were lost mid-file, as often with LAN
+  discovery off (LAN-DISCOVERY §7, T3). The other tools have not been
+  run on it;
 - a mobile hotspot, measured as above, and a corporate network, not
   measured.
 

@@ -10,7 +10,11 @@ link-local addresses, on 2026-12-20. T2 passed with the internet up:
 40 of 40, every one paired over the LAN, connect median 0.5 s, on
 2026-12-21. T4 passed the same day: with `--no-lan` on both machines, 40
 of 40 drops over the DHT and no packet to the group in either capture.
-T3 comes next.** This is
+T3 passed that evening: on guest and main Wi-Fi, isolated from each
+other, the relay paired all 40 drops, and LAN discovery neither helped
+nor delayed. 13 of its 20 transfers macOS → Linux were lost mid-file,
+as were 5 of 10 in a `--no-lan` control: a loss on that network path,
+not LAN discovery's.** This is
 Stage 3's second step ([`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md)
 §8). As with the relay, the constraints come before the code (§3 there).
 The decisions below were made on 2026-12-07. Everything marked
@@ -380,6 +384,22 @@ each run is planned.
 - **T3, isolated LAN.** The 2026-10-19 guest and main Wi-Fi pair, with
   `--relay`. Passes with no regression: the relay still connects it, and
   the LAN path neither helps nor delays.
+  *Run.* 2026-12-21, after T4, with the Mac on the guest Wi-Fi and
+  Linux on the main one, both behind one Comcast connection: all 40
+  drops paired through sluice, none with a LAN candidate, though each
+  receiver's beacon went out
+  ([`trials/20261222T0026Z/LAN-isolated-relay`](trials/20261222T0026Z/LAN-isolated-relay/ENVIRONMENT.md)). Neither machine's probe
+  reached the other before the run. Passes. A control straight after,
+  with `--no-lan` on both ends, 10 drops each way
+  ([`trials/20261222T0321Z/LAN-isolated-relay-nolan`](trials/20261222T0321Z/LAN-isolated-relay-nolan/ENVIRONMENT.md)):
+  connect medians 20.7 s and 18.1 s in T3 against 26.9 s and 18.3 s in
+  the control, so LAN discovery added no delay; it showed the receiver's
+  code in 0.2 s, against 6 to 7 s on the DHT. Every Linux → macOS
+  transfer completed in both. macOS → Linux lost 13 of 20 mid-file in
+  T3 and 5 of 10 in the control, so not because of LAN discovery.
+  sluice's counts and the outage logs put the loss on the machines'
+  links with the relay, Linux's in every failure, and it is the open
+  problem in [`RELAY-HOSTS.md`](RELAY-HOSTS.md) §5.
 - **T4, off.** T2's pair with `--no-lan` on both ends and a packet
   capture on each: no packet to the group.
   *Run.* 2026-12-21, after T2, with the harness's new `--no-lan`: 40 of

@@ -249,8 +249,21 @@ sluice's is.
   macOS → Linux: nothing from the Mac reached the relay after 7.9 s into
   the pairing, so no retransmission of a packet Linux was missing, at
   8.65 MB of the file, got through. Linux's link with the relay timed out about 15 s
-  later. The relay forwarded all it received, and no cap applied. A host
-  can't fix it, but its byte counts are how a host can
+  later. The relay forwarded all it received, and no cap applied. On
+  2026-12-21, in LAN discovery's T3 and its control, with both machines
+  behind one Comcast connection, the Mac on guest Wi-Fi and Linux on
+  the main one, 18 of 30 transfers macOS → Linux were lost mid-file,
+  and none of 30 the other way, with no cut. Loss on Linux's link was in
+  every failure: the relay received 20 to 87% of Linux's packets in the
+  lost drops, against at least 98% in T3's completed ones, and Linux,
+  whose gateway kept answering, failed 21% of its checks to a public
+  address during lost drops, against about 2.5% otherwise. Linux also
+  received as few as 55% of the packets the relay took from the Mac, so
+  data was lost after the relay as well, where its counts can't say
+  whose loss it was. Linux was running other software at the time,
+  which the operator thinks unlikely but possible to have competed
+  ([`trials/20261222T0026Z`](trials/20261222T0026Z/LAN-isolated-relay/ENVIRONMENT.md)).
+  A host can't fix it, but its byte counts are how a host can
   show that a lost transfer wasn't its doing.
 
 ## 6. Testing a host against Adhal

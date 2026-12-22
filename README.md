@@ -86,8 +86,12 @@ With the internet up, all 40 of 40 drops paired over the local network,
 with a median connect of 0.5 s. With `--no-lan` on both ends, the same
 two machines paired over the DHT, on an internet connection that was
 unreliable that week, in medians of 4.3 s and 12.5 s, and
-packet captures on both saw no LAN discovery packet in 40 drops. One
-more trial comes before a release claims it, on an isolated network
+packet captures on both saw no LAN discovery packet in 40 drops. On
+guest and main Wi-Fi, isolated from each other so that only a relay
+connects them, the relay paired all 40 drops and LAN discovery neither
+helped nor delayed. Transfers from the Mac to Linux were lost mid-file
+in 13 of 20 there, and as often with LAN discovery off: a loss on that
+network path. All four of its trials have passed
 ([`docs/LAN-DISCOVERY.md`](docs/LAN-DISCOVERY.md) §7). The optional relay, `--relay=<key>`,
 connects through a relay you name when a direct connection fails. It
 left experimental on 2026-12-05: all six of its merge gates are met

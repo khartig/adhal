@@ -389,8 +389,12 @@ The order from here:
    (LAN-DISCOVERY §8). T2, internet up, passed: 40 of 40 over the LAN,
    connect median 0.5 s (2026-12-21), against 4.3 s and 12.5 s for T4's
    `--no-lan` drops on the same networks, whose captures saw no packet to
-   the group (2026-12-21). Next: T3 (LAN-DISCOVERY §7), and the gaps §6
-   there names, before a release claims it. Decided on 2026-12-07: on by default, in
+   the group (2026-12-21). T3, isolated networks with a relay, passed
+   the same day: the relay paired all 40 drops, and LAN discovery
+   neither helped nor delayed. Its macOS → Linux transfers were lost
+   mid-file in 13 of 20, as often as in a `--no-lan` control, which is
+   RELAY-HOSTS §5's open problem, not LAN discovery's. Next: the gaps
+   LAN-DISCOVERY §6 names, before a release claims it. Decided on 2026-12-07: on by default, in
    parallel with the DHT, with `--no-lan`; Adhal's own UDP multicast
    beacon rather than mDNS; specified additively and versioned on its
    own, so `v2-final` stands.
