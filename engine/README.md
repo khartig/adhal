@@ -22,7 +22,10 @@ uses are:
 - `generateCode`, `resolveCode`, and `encodeQrPayload`, for the drop code;
 - `createSwarm`, then `acceptOnce` on the receiving side and `connectOnce`
   on the sending side, for pairing and the handshake. `createSwarm`'s
-  `relayThrough` takes a relay's key, from `parseRelayKey`;
+  `relayThrough` takes a relay's key, from `parseRelayKey`. `lan: true`
+  on `acceptOnce` and `connectOnce` also looks for the peer on the local
+  network, as the CLI does by default from 0.2.0; it is off unless given
+  ([`LAN-DISCOVERY.md`](https://github.com/khartig/adhal/blob/main/docs/LAN-DISCOVERY.md));
 - `sendFile` or `sendStream`, and `receiveFile` followed by
   `closeAfterResult`, for the transfer;
 - `displayName`, for showing a peer's file name safely.

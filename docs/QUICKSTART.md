@@ -14,8 +14,10 @@ takes about five minutes. Both computers need the steps in "Install."
 - **macOS or Linux** on both computers. Windows is not supported yet.
 - **Node.js 24 or newer** on both computers. Adhal is distributed through
   npm, the package manager that comes with Node.js.
-- **An internet connection** on both computers. They do not need to be on
-  the same network.
+- **An internet connection** on both computers, or both on the same
+  local network. Over the internet they do not need to be on the same
+  network. On the same Wi-Fi or wired network they also find each other
+  directly, with no internet needed (from 0.2.0).
 
 ## Install
 
@@ -131,6 +133,12 @@ new code.
   can see the other's IP address, and so can a few of the network nodes
   that help the two sides find each other. Both commands remind you of
   this when they start.
+- **A drop is visible on your local network.** To find the other
+  computer without the internet, the receiver announces the drop on the
+  local network, so anyone on that network can see that a drop is
+  waiting, and from which computer, though not the file or the code.
+  Pass `--no-lan` on both sides to look for the peer over the internet
+  only.
 - **Nothing is overwritten.** If `report.pdf` already exists, the new file
   is saved as `report (1).pdf`. Pass `--replace` to overwrite instead.
 - **Watch for warnings.** A file that could run something when opened (a
@@ -177,6 +185,22 @@ of a VPN at both ends. Turn the VPN off at one end. If you run a relay,
 of the two latest measured runs). To run a relay, see
 [sluice](https://github.com/khartig/sluice); to try one, see "Trying a
 relay" in [`TESTING.md`](TESTING.md#trying-a-relay).
+
+**Two computers on the same network, with no internet, don't find each
+other.** A firewall is the usual cause. On Linux with ufw, allow the
+local network discovery port and the range the connection's port comes
+from:
+
+```bash
+sudo ufw allow 16708/udp
+sudo ufw allow 32768:60999/tcp   # the range in /proc/sys/net/ipv4/ip_local_port_range
+sudo ufw reload
+```
+
+On macOS, if asked whether `node` may accept incoming connections, or
+whether your terminal may find devices on the local network, allow it.
+Guest Wi-Fi networks usually keep their devices apart, so two computers
+on one find each other only over the internet.
 
 **The receiver says `no terminal to ask on, so the offer is declined`.**
 You started it in a script or with its input redirected, so there was no

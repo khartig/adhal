@@ -69,16 +69,20 @@ What to know before using it:
   drop was already taken, and the side that paired says someone else has
   the code (W15a).
 - **Adhal is not anonymous.** Each side's IP address is visible to the
-  other, and to the DHT nodes near the drop's topic. Both CLIs say so
-  when they start.
+  other, and to the DHT nodes near the drop's topic. With LAN discovery
+  on, the default, a waiting drop and its address are also visible to
+  everyone on the local network (`--no-lan` stops that). Both CLIs say
+  so when they start.
 - **Windows is not supported for security purposes** until it is a
   required CI leg. Some of the filesystem defenses fall back to weaker,
   racy checks there (Q-07).
 
-Not released yet: LAN discovery, which finds the peer on the local
-network with no DHT needed, so two machines can drop a file with no
-internet. It is built on main, and its gates hold on one machine. In its
-first real-network trial, between a Mac and a Linux machine with no
+New in 0.2.0: LAN discovery, which finds the peer on the local network
+with no DHT needed, so two machines can drop a file with no internet. It
+is on by default; `--no-lan` turns it off, and with it on, everyone on
+the local network can see a drop waiting and from which address. Its
+six gates hold on one machine and on CI's macOS and Linux runners. In
+its first real-network trial, between a Mac and a Linux machine with no
 internet, drops paired over the local network: 40 of 40 on one Wi-Fi
 network, and 6 of 6 over one Ethernet cable joining the two directly,
 once a Linux firewall that had stopped the first attempt was reloaded.

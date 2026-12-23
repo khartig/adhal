@@ -93,7 +93,7 @@ case for using it.
 - **Content-addressed multi-file sharing.** That is the other design.
 - **Two devices in the same room.** The built-in share sheets (§2a) are
   preinstalled, need no code, and work with no internet connection.
-  Adhal's LAN discovery, built and not yet released, drops between two
+  Adhal's LAN discovery, released in 0.2.0, drops between two
   computers with no internet too (40 of 40 on one Wi-Fi network, and 6
   of 6 over one cable, 2026-12-10 and 2026-12-20). Even so, "install
   this on both phones first" loses to a button that is already there.
@@ -109,11 +109,11 @@ case for using it.
 |---|---|---|---|---|
 | Stack | Python (Twisted); SPAKE2 PAKE, NaCl SecretBox | Hyperswarm + Hyperbee, Noise | Iroh (QUIC/TLS 1.3, BLAKE3 blobs) | Hyperswarm, Noise underneath; its own sealed channel keyed by a PAKE (v2) |
 | Codes | A number nameplate + two words (`7-guitarist-revenge`); SPAKE2; a wrong guess ends the exchange | `MD-` pair codes, single-use `DROP-` codes, HMAC challenge-response | Tickets, links, QR, pairing and verification codes | Five words (public nameplate + secret) and QR; CPace PAKE; an attempt cap; a late peer is told the drop is taken |
-| Discovery | A mailbox (rendezvous) server, the project's by default; a direct path is tried, with a transit relay as the fallback | mDNS + DHT + TCP relay | mDNS, relays (self-hostable) | DHT only, with an optional relay, named by the user and used only after a failed punch. LAN discovery, its own UDP multicast beacon, is built and not yet released |
+| Discovery | A mailbox (rendezvous) server, the project's by default; a direct path is tried, with a transit relay as the fallback | mDNS + DHT + TCP relay | mDNS, relays (self-hostable) | DHT, and from 0.2.0 LAN discovery in parallel, its own UDP multicast beacon, on by default; an optional relay, named by the user and used only after a failed punch |
 | Resume | Not known to | Yes | Yes (BLAKE3) | Yes: the prefix is proven by the sender before it is resumed (W11) |
 | Approval gate | Yes: the receiver confirms before a file is written | Yes | Yes, plus trusted auto-accept | Yes: in the engine (W11), and a prompt in the CLI (W15c) |
 | Platforms | CLI wherever Python runs; Go and Rust implementations, and apps built on them | Windows / macOS / Linux / Android | Windows / macOS / Linux / Android / CLI / web | CLI on macOS and Linux; Windows not supported for security purposes yet |
-| Version / traction | MIT, long established and widely used; version and stars not checked | v1.0.14, ~1 star, MIT | v0.7.1, ~9.6k stars, AGPL-3.0 | 0.1.0, unreleased |
+| Version / traction | MIT, long established and widely used; version and stars not checked | v1.0.14, ~1 star, MIT | v0.7.1, ~9.6k stars, AGPL-3.0 | 0.2.0 |
 
 The magic-wormhole column is general knowledge, like its profile below,
 not a README read.
@@ -266,7 +266,8 @@ is locked out.
 
 **Where Adhal is not competing:** two devices in the same room, same
 ecosystem. Proximity tools are faster to start, need no internet, and are
-already installed. This will be include in the next version.
+already installed. Adhal 0.2.0's LAN discovery needs no internet either,
+but Adhal still has to be installed on both computers.
 
 **What they leave uncovered:**
 

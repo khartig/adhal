@@ -56,6 +56,13 @@ so check it. What each exit status and event means is in
   drop, so hand it over by a route only the intended person sees.
 - **Adhal is not anonymous.** Each side's IP address is visible to the
   other, and to the DHT nodes near the drop's topic.
+- **A drop is visible on the local network.** From 0.2.0 both commands
+  also look for the peer on the local network, so two machines on one
+  network can drop a file with no internet. Everyone on that network can
+  then see a drop waiting, and from which address, though not the file
+  or the code. `--no-lan` on both sides turns it off
+  ([`LAN-DISCOVERY.md`](https://github.com/khartig/adhal/blob/main/docs/LAN-DISCOVERY.md),
+  and the threat model's §9).
 - **Windows is not supported for security purposes** yet.
 - **A relay sees both IP addresses.** `--relay=<key>` connects through a
   relay you name, only when a direct connection fails. The relay's

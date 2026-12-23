@@ -266,6 +266,23 @@ sluice's is.
   A host can't fix it, but its byte counts are how a host can
   show that a lost transfer wasn't its doing.
 
+  **Next, to diagnose it (planned 2026-12-22, not yet run).** Every
+  lost transfer in this list went macOS → Linux, to the same Linux
+  machine (`agenticMaster`) on Wi-Fi each time, over Starlink and a VPN
+  before and over Comcast in T3, so that machine is the likeliest common
+  cause. In T3 its Wi-Fi was the b43, on 2.4 GHz. A few
+  macOS → Linux drops through the relay, changing one thing at a time
+  against T3's setup:
+  1. **With the other software on Linux stopped.** If the losses stop,
+     the cause is software on that machine.
+  2. **With Linux on Ethernet instead of its b43 Wi-Fi.** If the losses
+     stop, the cause is the Wi-Fi link or its driver.
+
+  If neither changes them, the cause is neither, and the Mac's side or
+  the path beyond the router is next. Each run should keep sluice's
+  pairing log and an outage log on both machines, as T3 did, so its
+  counts compare with T3's.
+
 ## 6. Testing a host against Adhal
 
 From a clone of Adhal (`pnpm install --frozen-lockfile` first):

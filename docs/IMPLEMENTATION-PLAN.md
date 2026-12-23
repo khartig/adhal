@@ -188,7 +188,7 @@ has all 21).
 ## 8. Stage 3 — reach
 
 From the macOS + Linux CLI: optional relay (under §3) → LAN discovery
-(mDNS/multicast) → macOS + Linux desktop app → **Windows** → **Android** →
+(its own multicast beacon, not mDNS; done 2026-12-22) → macOS + Linux desktop app → **Windows** → **Android** →
 **iOS trial build, then build**.
 
 The relay moved to the front on 2026-11-08. Without one, a drop between
@@ -379,7 +379,7 @@ The order from here:
 3. **Done (2026-12-05): 0.1.3 released**, on npm as
    [`@ad-hal/cli`](https://www.npmjs.com/package/@ad-hal/cli) and
    [`@ad-hal/engine`](https://www.npmjs.com/package/@ad-hal/engine).
-4. **Now: LAN discovery.** Its design, constraints, gates, and trial
+4. **Done (2026-12-22): LAN discovery.** Its design, constraints, gates, and trial
    pass criteria are in [`LAN-DISCOVERY.md`](LAN-DISCOVERY.md), accepted
    on 2026-12-07, and its threat model is THREAT-MODEL §9. Built on
    2026-12-08 in the engine and both CLIs, with its six gates holding on
@@ -393,11 +393,19 @@ The order from here:
    the same day: the relay paired all 40 drops, and LAN discovery
    neither helped nor delayed. Its macOS → Linux transfers were lost
    mid-file in 13 of 20, as often as in a `--no-lan` control, which is
-   RELAY-HOSTS §5's open problem, not LAN discovery's. Next: the gaps
-   LAN-DISCOVERY §6 names, before a release claims it. Decided on 2026-12-07: on by default, in
+   RELAY-HOSTS §5's open problem, not LAN discovery's. The one gap §6
+   named, whether its gate tests can run on CI, closed on 2026-12-22:
+   CI's macOS and Linux runners ran every one, and all passed. What is
+   left in LAN-DISCOVERY §8 is open questions, none of which blocks a
+   release. Decided on 2026-12-07: on by default, in
    parallel with the DHT, with `--no-lan`; Adhal's own UDP multicast
    beacon rather than mDNS; specified additively and versioned on its
    own, so `v2-final` stands.
+5. **Now: 0.2.0**, the first release with LAN discovery. A minor
+   version, not a patch, because LAN discovery is on by default and
+   shows each drop to the local network (decided 2026-12-22). Its notes
+   are `docs/releases/0.2.0.md`. After it, the macOS and Linux desktop
+   app, next in this stage's order.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
 key (§3).

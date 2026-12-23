@@ -1,7 +1,9 @@
 # The CLI's output contract (W13)
 
 **First released in 0.1.3.** The four decisions the draft left open are
-recorded in §8.
+recorded in §8. LAN discovery's events, warnings, and fields (`lan` on
+`start`, `paired`, and `connection`; `announced`'s `path`;
+`lan-unavailable` and `lan-dials-capped`) are first released in 0.2.0.
 
 What `ad-hal-send` and `ad-hal-receive` promise to a script: a receive
 that writes the file to stdout, for `ad-hal-receive --stdout | tar x`,

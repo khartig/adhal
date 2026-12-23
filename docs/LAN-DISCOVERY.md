@@ -2,8 +2,10 @@
 
 **Status: design accepted 2026-12-07; built on 2026-12-08, in the engine
 (`engine/src/lan.js`, `acceptOnce` and `connectOnce` in
-`engine/src/swarm.js`) and both CLIs. Not released. The gates hold on
-one machine (§6, "Where the gates stand"). On real networks, T1 (§7)
+`engine/src/swarm.js`) and both CLIs. Done: all six gates hold, on
+one machine and on CI's macOS and Linux runners (§6, "Where the gates
+stand"), and all four real-network trials passed. First released in
+0.2.0, on by default. On real networks, T1 (§7)
 passed with no internet: 40 of 40 drops over one Wi-Fi network on
 2026-12-10, and 6 of 6 over one cable between the two machines, on IPv4
 link-local addresses, on 2026-12-20. T2 passed with the internet up:
@@ -115,12 +117,15 @@ These are the LAN counterpart of THREAT-MODEL §8's frozen constraints.
   interface, plus one answer per query, and only for as long as the join
   timeout allows, as with THREAT-MODEL §3.4's re-announce.
 
-## 4. LAN rendezvous v1, the wire (draft)
+## 4. LAN rendezvous v1, the wire
 
-The values below were chosen on 2026-12-07 and are settled unless T1 or
-T2 shows a problem. This is still a draft, not a specification: nobody
-should implement from it before the first implementation and its test
-vectors exist.
+The values below were chosen on 2026-12-07, and are settled: T1 and T2
+showed no problem with them, and the first implementation
+(`engine/src/lan.js`) and its test vectors
+(`conformance/vectors/lan.json`) exist and agree. Released in 0.2.0.
+Another implementation should check itself against those vectors.
+Moving this section into a document of its own, as §2 says, is still
+to do.
 
 **Scope.** IPv4 multicast in the administratively scoped range
 239.255.0.0/16 (RFC 2365, "IPv4 Local Scope"), sent with TTL 1, so a
@@ -317,8 +322,9 @@ the test, as with the relay's gates (THREAT-MODEL §8).
    nothing counted against the cap.
 
 Whether multicast works on loopback on CI's Linux and macOS runners, so
-that these can run there, is **to verify**. If it does not, the gates
-that need it run in `pnpm test` locally and are named as such.
+that these can run there, was **to verify**. It does: on 2026-12-22,
+CI's full tier ran every gate test on `macos-latest` and `ubuntu-24.04`,
+and all passed (below).
 
 ### Where the gates stand (2026-12-08)
 
@@ -330,7 +336,7 @@ copy of the file, failed its test, and was taken out.
 |---|---|---|---|
 | 1 | `gate 1:` captures every datagram of a whole drop: all ANNOUNCE or QUERY under the drop's tag, none containing the secret, code, nameplate, topic, either announce key, the hostname, or the user name. `gate 1: two drops` captures two drops' beacons: they share the magic, version, and type bytes and nothing else, tag and port included. Plus the format and tag tests, and `conformance/vectors/lan.json`, rebuilt by the conformance suite's own code | a fixed TCP port | |
 | 2 | `gate 2:` a wrong secret over the LAN is `counted: true` with `ERR_PAKE_CONFIRMATION`, and is the 100th failure that burns a cap already holding 99 | a LAN guess not counted | |
-| 3 | `gate 3:` 40 forged endpoints: exactly 4 dials open at once, exactly 16 in the drop, and `lan-dials-capped` once. `beaconEndpoint`, the one function the sender asks before dialing, by unit test: wrong tag, QUERY, off-subnet source, and the port taken from the beacon, not the source. `gate 3: ... on real sockets` sends from 127.0.0.2 to a sender whose interface is 127.0.0.1/32 | no open-dial cap; no total cap; no subnet check | The real-socket test is skipped on macOS, which has no 127.0.0.2 unless an alias is added; it runs on Linux, not yet seen to pass |
+| 3 | `gate 3:` 40 forged endpoints: exactly 4 dials open at once, exactly 16 in the drop, and `lan-dials-capped` once. `beaconEndpoint`, the one function the sender asks before dialing, by unit test: wrong tag, QUERY, off-subnet source, and the port taken from the beacon, not the source. `gate 3: ... on real sockets` sends from 127.0.0.2 to a sender whose interface is 127.0.0.1/32 | no open-dial cap; no total cap; no subnet check | The real-socket test is skipped on macOS, which has no 127.0.0.2 unless an alias is added. On Linux it passed on CI's `ubuntu-24.04` runner (2026-12-22) |
 | 4 | `gate 4:` with `--no-lan`, even with `ADHAL_LAN` set, a preload that records every `net.Server#listen`, `dgram.Socket#bind`, and `addMembership` in both CLIs records none, and no datagram reaches the group; the control without `--no-lan` records all three | `--no-lan` ignored; the receiver starting LAN despite `--no-lan` | |
 | 5 | `gate 5:` with no DHT, the code is ready in milliseconds on `path: lan` and a drop completes, in the engine and through the CLIs, and `connection.lan` says so; with an interface that cannot be bound, a testnet drop completes and both sides say the LAN path is down; with a DHT whose announce rejects outright, a LAN drop completes, and the control shows the same rejection ends a drop with no LAN path | the code waits for the DHT; a failed announce ends a LAN drop | A real loss of network, no route rather than a closed port: shown by T1 (§7). With no internet, every receiver's code was ready on `path: lan` within 0.3 s, and 40 of 40 drops completed |
 | 6 | `gate 6:` a real drop with both paths reaching the receiver before it pairs, nothing counted or declined; and three tests driving the sender's runs in a fixed order with in-memory connections | receiver declines its own peer; no hold; no release for a key that confirmed; held reservations released on failure | |
@@ -341,9 +347,12 @@ on both saw no packet to the group in 40 drops. The trials are not
 tests of the other gates: no trial forged a beacon or guessed a code,
 and none had a sender reach the receiver over both paths.
 
-Still open across the gates: whether multicast on loopback works on CI's
-Linux and macOS runners. Until a CI run shows it, these tests are known
-to pass only in `pnpm test` on a developer's machine.
+On CI (2026-12-22, GitHub Actions run 50979316058, at `0b7108a`), the
+full tier ran every gate test above on `macos-latest` and `ubuntu-24.04`
+over multicast on loopback, and every one passed: 711 of 713 tests on
+macOS and 712 on Linux, the rest skipped for their platform, among them
+gate 3's real-socket test on macOS. So these gates are checked on every
+push, not only on a developer's machine.
 
 ## 7. Real-network trials, and what passes
 

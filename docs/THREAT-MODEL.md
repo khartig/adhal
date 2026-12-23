@@ -119,8 +119,8 @@ which is W14's kind of run.
 
 ### 3.5 To everyone on the local network
 
-LAN discovery ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)) is built on main
-since 2026-12-08, and not in a release yet. It is on by default, so a
+LAN discovery ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)) was built on
+2026-12-08 and is first released in 0.2.0. It is on by default, so a
 drop is visible on the local network whichever path pairs it. What that
 exposes, and to whom, is §9.
 
@@ -591,12 +591,12 @@ relay. Adhal still depends on no particular relay.
 
 ## 9. The LAN boundary
 
-**Built on 2026-12-08, not released.** The design was accepted on
+**Built on 2026-12-08, first released in 0.2.0.** The design was accepted on
 2026-12-07 ([`LAN-DISCOVERY.md`](LAN-DISCOVERY.md)). The gates below hold
-on one machine (§9.4). Real-network trials T1 (no internet,
+on one machine and on CI's macOS and Linux runners (§9.4). Real-network trials T1 (no internet,
 2026-12-10 and 2026-12-20), T2 (internet up), T3 (isolated networks,
 with a relay), and T4 (`--no-lan`; the last three on 2026-12-21)
-passed. No release includes the LAN path yet, so none claims it. As
+passed. The LAN path is part of what a release claims from 0.2.0. As
 with the relay (§8), the
 constraints are written down before the code, because the LAN is the
 easiest place to give back what §4 protects: a beacon that carried a
@@ -700,7 +700,8 @@ LAN-DISCOVERY §6 has them in full, each with the test that shows it and
 a planted bug that must fail that test. In short, all **met on one
 machine** (2026-12-08, over multicast on loopback; LAN-DISCOVERY §6,
 "Where the gates stand", says what each test shows and what it does
-not). On a real network, T1 has shown gate 5's no-DHT case, and
+not), and on CI's macOS and Linux runners, where every push runs them
+(all passed on 2026-12-22). On a real network, T1 has shown gate 5's no-DHT case, and
 T4 gate 4, with captures on both machines; no trial has shown the
 others:
 
@@ -715,7 +716,8 @@ others:
 
 Real-network trials, T1 to T4 in LAN-DISCOVERY §7, come after the gates
 and before the LAN path is part of what a release claims. All four
-passed, the last, T3, on 2026-12-21.
+passed, the last, T3, on 2026-12-21, and 0.2.0 is the first release
+with the LAN path.
 
 ---
 
