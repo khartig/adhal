@@ -139,15 +139,17 @@ jobs:
       # package as it was before this version, and npm serves that cache
       # for minutes. v0.1.1's run failed here on exactly that, a minute
       # after both versions had published correctly. The loop is for the
-      # registry itself, which can take a little while to serve a new
-      # version: up to three minutes.
+      # registry itself, which can take a while to serve a new version:
+      # v0.2.0's run failed here after waiting three minutes for the
+      # engine, which npm then served with the packed hash, so it now
+      # waits up to ten.
       - name: check npm serves the bytes that were packed
         run: |
           version="${TAG#v}"
           for p in engine cli; do
             want="sha512-$(openssl dgst -sha512 -binary "dist/ad-hal-$p-$version.tgz" | base64 -w0)"
             got=""
-            for _ in $(seq 36); do
+            for _ in $(seq 120); do
               got=$(npm view --prefer-online "@ad-hal/$p@$version" dist.integrity 2>/dev/null) && [ -n "$got" ] && break
               sleep 5
             done
