@@ -76,8 +76,13 @@ The **receiver goes first**, because the receiver creates the code.
 Choose the folder the file should land in, and run:
 
 ```bash
-ad-hal-receive - ~/Downloads
+ad-hal-receive --new ~/Downloads
 ```
+
+`--new` creates a fresh code. It is needed whenever you name a folder,
+because a single word after `ad-hal-receive` on its own is read as a code
+someone gave you, not a folder. With no folder, `ad-hal-receive` alone
+creates a code and saves into the current folder.
 
 After a few seconds it prints a QR symbol and a line like this:
 
@@ -175,7 +180,7 @@ words, then start over with a new code. On a slow network, you can give
 the receiver longer, or wait indefinitely with `0`:
 
 ```bash
-ADHAL_JOIN_TIMEOUT=0 ad-hal-receive ~/Downloads
+ADHAL_JOIN_TIMEOUT=0 ad-hal-receive --new ~/Downloads
 ```
 
 **It says the hole punch failed, or that both NATs are randomized.** The
