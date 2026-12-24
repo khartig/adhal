@@ -87,6 +87,12 @@ Each file was a `README.md`, so these show that receiving there works, not how f
 
 Before `3c626b8`, receiving into the root of a drive failed at the start: `mkdir` with `recursive` gives `EPERM` for a drive root on Windows, though the drive is there and can be written to.
 
+## Installed with npm
+
+Done on 2026-12-24, with the two 0.2.1 packages built from the release's working tree before it was committed, copied to the laptop with Adhal and installed with `npm install --global`. The install succeeded, `ad-hal-receive --help` printed its help, and `ad-hal-receive --new .` received a file from the Mac.
+
+Ctrl-C while the installed `ad-hal-receive` waited for a peer: the first time, it was pressed a second time before the program had exited. In a few more tries, one press was enough each time, sometimes taking a couple of seconds to exit.
+
 ## Open
 
 - A drop with a VPN connected on the Windows side.

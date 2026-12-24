@@ -35,8 +35,8 @@ The reference callers are the CLI's
 and
 [`swarm-receive.js`](https://github.com/khartig/adhal/blob/main/cli/src/swarm-receive.js).
 
-Node.js ≥ 24, on macOS, Linux, or, after 0.2.0, Windows (x64). Adhal is
-not anonymous; the
+Node.js ≥ 24, on macOS, Linux, or Windows (x64). Adhal is not
+anonymous; the
 [threat model](https://github.com/khartig/adhal/blob/main/docs/THREAT-MODEL.md)
 says what is and is not claimed.
 

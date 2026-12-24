@@ -12,7 +12,7 @@ any other package that claims to be Adhal as unofficial.
 
 ## Install
 
-Node.js ≥ 24, on macOS, Linux, or, after 0.2.0, Windows (x64).
+Node.js ≥ 24, on macOS, Linux, or Windows (x64).
 
 ```bash
 npm install --global @ad-hal/cli

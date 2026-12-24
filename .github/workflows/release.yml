@@ -16,7 +16,7 @@
 # and SHA256SUMS are attached to the release, and each tarball has a
 # GitHub build provenance attestation, signed through Sigstore:
 #
-#   gh attestation verify ad-hal-cli-0.2.0.tgz --repo khartig/adhal
+#   gh attestation verify ad-hal-cli-0.2.1.tgz --repo khartig/adhal
 #
 # Publishing runs only on a release event, never by hand, so running the
 # workflow by hand for an old tag cannot try to republish it.

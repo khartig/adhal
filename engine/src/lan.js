@@ -219,7 +219,8 @@ function isLanAddress (address) {
 /**
  * The interfaces LAN discovery uses by default: IPv4 (v1 is IPv4 only),
  * up, not loopback, with a private or link-local address, and not a
- * tunnel, by name (TUNNEL_NAME) or for want of a MAC address (NO_MAC). A test passes its own list, loopback included.
+ * tunnel, by name (TUNNEL_NAME) or for want of a MAC address (NO_MAC). A
+ * test passes its own list, loopback included.
  * @param {ReturnType<typeof os.networkInterfaces>} [all]
  * @returns {LanInterface[]}
  */

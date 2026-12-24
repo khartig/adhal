@@ -112,8 +112,8 @@ case for using it.
 | Discovery | A mailbox (rendezvous) server, the project's by default; a direct path is tried, with a transit relay as the fallback | mDNS + DHT + TCP relay | mDNS, relays (self-hostable) | DHT, and from 0.2.0 LAN discovery in parallel, its own UDP multicast beacon, on by default; an optional relay, named by the user and used only after a failed punch |
 | Resume | Not known to | Yes | Yes (BLAKE3) | Yes: the prefix is proven by the sender before it is resumed (W11) |
 | Approval gate | Yes: the receiver confirms before a file is written | Yes | Yes, plus trusted auto-accept | Yes: in the engine (W11), and a prompt in the CLI (W15c) |
-| Platforms | CLI wherever Python runs; Go and Rust implementations, and apps built on them | Windows / macOS / Linux / Android | Windows / macOS / Linux / Android / CLI / web | CLI on macOS and Linux, and on Windows after 0.2.0 |
-| Version / traction | MIT, long established and widely used; version and stars not checked | v1.0.14, ~1 star, MIT | v0.7.1, ~9.6k stars, AGPL-3.0 | 0.2.0 |
+| Platforms | CLI wherever Python runs; Go and Rust implementations, and apps built on them | Windows / macOS / Linux / Android | Windows / macOS / Linux / Android / CLI / web | CLI on macOS and Linux, and on Windows from 0.2.1 |
+| Version / traction | MIT, long established and widely used; version and stars not checked | v1.0.14, ~1 star, MIT | v0.7.1, ~9.6k stars, AGPL-3.0 | 0.2.1 |
 
 The magic-wormhole column is general knowledge, like its profile below,
 not a README read.

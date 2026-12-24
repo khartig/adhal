@@ -4,7 +4,7 @@
 recorded in §8. LAN discovery's events, warnings, and fields (`lan` on
 `start`, `paired`, and `connection`; `announced`'s `path`;
 `lan-unavailable` and `lan-dials-capped`) are first released in 0.2.0.
-`windows-firewall` came after 0.2.0 and is not released yet.
+`windows-firewall` is first released in 0.2.1.
 
 What `ad-hal-send` and `ad-hal-receive` promise to a script: a receive
 that writes the file to stdout, for `ad-hal-receive --stdout | tar x`,

@@ -12,7 +12,7 @@ takes about five minutes. Both computers need the steps in "Install."
 ## What you need
 
 - **macOS, Linux, or Windows** on each computer, in any mix. Windows is
-  supported from the release after 0.2.0, on x64.
+  supported from 0.2.1, on x64.
 - **Node.js 24 or newer** on both computers. Adhal is distributed through
   npm, the package manager that comes with Node.js.
 - **An internet connection** on both computers, or both on the same

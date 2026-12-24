@@ -401,10 +401,12 @@ The order from here:
    parallel with the DHT, with `--no-lan`; Adhal's own UDP multicast
    beacon rather than mDNS; specified additively and versioned on its
    own, so `v2-final` stands.
-5. **Now: 0.2.0**, the first release with LAN discovery. A minor
+5. **Done: 0.2.0**, the first release with LAN discovery. A minor
    version, not a patch, because LAN discovery is on by default and
    shows each drop to the local network (decided 2026-12-22). Its notes
-   are `docs/releases/0.2.0.md`. After it, the macOS and Linux desktop
+   are `docs/releases/0.2.0.md`.
+6. **Now: 0.2.1**, the first release that supports Windows. Its notes
+   are `docs/releases/0.2.1.md`. After it, the macOS and Linux desktop
    app, next in this stage's order.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
