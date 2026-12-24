@@ -18,6 +18,16 @@ const NOT_ANONYMOUS_LAN = 'not anonymous: your IP address is visible to the peer
 /** @param {boolean} lan */
 const notAnonymous = (lan) => lan ? NOT_ANONYMOUS_LAN : NOT_ANONYMOUS
 
+// The receiver only: the sender dials it over the LAN, and Windows Firewall
+// asks once whether Node.js may accept that. Refused, it blocks Node.js
+// from then on without asking again, and drops to this machine go over the
+// DHT with nothing said (measured: docs/trials/20261223). Nothing here can
+// see which answer was given, so this is said on every Windows receive.
+const WINDOWS_FIREWALL = 'if Windows asks about Node.js, allow it on private networks. ' +
+  'If it is blocked, this computer cannot receive over the local network, only over the internet'
+/** @param {boolean} lan @param {string} [platform] @returns {string | null} */
+const windowsFirewallNote = (lan, platform = process.platform) => lan && platform === 'win32' ? WINDOWS_FIREWALL : null
+
 // The first time LAN discovery cannot start: the drop goes on over the DHT.
 /** @param {Error} err */
 const lanUnavailableNote = (err) => `LAN discovery could not start (${err.message}); looking for the peer over the DHT only`
@@ -184,4 +194,4 @@ function usage (cli) {
   return USAGE[cli]
 }
 
-module.exports = { usage, NOT_ANONYMOUS, NOT_ANONYMOUS_LAN, notAnonymous, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote, TEST_ONLY }
+module.exports = { usage, NOT_ANONYMOUS, NOT_ANONYMOUS_LAN, notAnonymous, windowsFirewallNote, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote, TEST_ONLY }

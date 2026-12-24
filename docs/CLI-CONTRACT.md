@@ -4,6 +4,7 @@
 recorded in §8. LAN discovery's events, warnings, and fields (`lan` on
 `start`, `paired`, and `connection`; `announced`'s `path`;
 `lan-unavailable` and `lan-dials-capped`) are first released in 0.2.0.
+`windows-firewall` came after 0.2.0 and is not released yet.
 
 What `ad-hal-send` and `ad-hal-receive` promise to a script: a receive
 that writes the file to stdout, for `ad-hal-receive --stdout | tar x`,
@@ -206,6 +207,7 @@ code: a wrapper should show it and not store it.
 | `holepunch-failed` | The note that a peer was found but the hole punch to it failed, for any reason but the one above. Once per drop. Without `--relay=`, it says a relay can connect the pair and how to give one. With it, it says the relay is being tried. The drop goes on waiting. |
 | `peer-relay-refused` | With `--refuse-peer-relay`: the note that a peer asked to connect through a relay it chose, and was refused. Once per drop. The drop goes on waiting for a direct connection, which may never come. |
 | `relay-attempts-capped` | With `--relay=`: the note that the drop has dialed its relay the most times one drop does (32, `MAX_RELAY_ATTEMPTS` in `engine/src/swarm.js`) and will not dial it again, with `relayAttempts`, the number made. Once per drop. The drop goes on waiting for a direct connection, or one through a relay the peer names. |
+| `windows-firewall` | Receive only, on Windows with LAN discovery on, at start: the note to allow Node.js if Windows Firewall asks. It does not mean that anything is blocked: the CLI cannot tell. |
 | `lan-unavailable` | LAN discovery could not start (no local network interface, or a socket refused), and why. Once per drop. The drop goes on over the DHT. |
 | `lan-dials-capped` | Send only: the note that the drop has dialed the local network addresses beacons named the most times one drop does (16, `MAX_LAN_DIALS` in `engine/src/lan.js`), with `lanDials`, and ignores further beacons for its code. Once per drop. Forged beacons can cause it. The drop goes on over the DHT. |
 

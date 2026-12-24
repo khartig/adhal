@@ -14,7 +14,7 @@ const crypto = require('node:crypto')
 const { spawn } = require('node:child_process')
 const { lanTag, parseBeacon, splitCode, generateCode, LAN_GROUP } = require('@ad-hal/engine')
 const { parseLanOverride, lanOption } = require('../src/env')
-const { NOT_ANONYMOUS_LAN, NOT_ANONYMOUS } = require('../src/usage')
+const { NOT_ANONYMOUS_LAN, NOT_ANONYMOUS, windowsFirewallNote } = require('../src/usage')
 const { slow } = require('../test-helpers/tiers')
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
@@ -43,6 +43,43 @@ test('--no-lan wins over ADHAL_LAN, and ADHAL_LAN over the default', () => {
   assert.equal(lanOption(['--no-lan'], 'loopback:4000'), false)
   assert.equal(lanOption([], 'off'), false)
   assert.deepEqual(lanOption([], 'loopback:4000'), parseLanOverride('loopback:4000'))
+})
+
+test('the Windows Firewall note is for Windows, with LAN discovery on', () => {
+  assert.match(windowsFirewallNote(true, 'win32') || '', /allow it on private networks/)
+  assert.equal(windowsFirewallNote(false, 'win32'), null)
+  assert.equal(windowsFirewallNote(true, 'darwin'), null)
+  assert.equal(windowsFirewallNote(true, 'linux'), null)
+})
+
+test('the receiver gives the Windows Firewall note on Windows, as a line and as a warning, and not with --no-lan', slow, async (t) => {
+  const { out } = await workdir(t)
+  // Only the note is told it is on Windows. Changing process.platform would
+  // also change which native modules the child loads.
+  const preload = path.join(out, '..', 'as-windows.js')
+  await fs.promises.writeFile(preload, `const u = require(${JSON.stringify(path.join(REPO_ROOT, 'cli', 'src', 'usage.js'))})
+const note = u.windowsFirewallNote
+u.windowsFirewallNote = (lan) => note(lan, 'win32')
+`)
+  const text = windowsFirewallNote(true, 'win32')
+  /** @param {string[]} args */
+  const run = async (args) => {
+    const env = { ...process.env, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${nextPort++}`, ADHAL_JOIN_TIMEOUT: '1000' }
+    const child = spawn(process.execPath, ['--require', preload, RECEIVE, ...args, '--new', out], { env })
+    t.after(() => child.kill())
+    let output = ''
+    child.stdout.on('data', (d) => { output += d })
+    child.stderr.on('data', (d) => { output += d })
+    await new Promise((resolve) => child.on('close', resolve))
+    return output
+  }
+  const [human, json, noLan] = await Promise.all([run([]), run(['--json']), run(['--no-lan'])])
+  assert.ok(human.includes(`[swarm-receive] note: ${text}`), human)
+  assert.ok(human.indexOf(String(text)) < human.indexOf('announced'), 'said before the LAN sockets open')
+  const warnings = json.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)).filter((e) => e.kind === 'windows-firewall')
+  assert.deepEqual(warnings.map((w) => w.message), [text])
+  assert.match(noLan, /not anonymous/, 'the control: it got as far as its notes')
+  assert.ok(!noLan.includes(String(text)), noLan)
 })
 
 /**
@@ -122,6 +159,10 @@ test('a drop through the CLIs with no DHT pairs over the LAN and says so', slow,
     const paired = side.events.find((e) => e.event === 'paired')
     assert.equal(paired.lan, true)
   }
+  // Unmocked: the receiver only, and on Windows only.
+  const firewall = (/** @type {any} */ side) => side.events.some((/** @type {any} */ e) => e.kind === 'windows-firewall')
+  assert.equal(firewall(rx), process.platform === 'win32')
+  assert.equal(firewall(tx), false)
   const done = tx.events.find((e) => e.event === 'done')
   assert.equal(done.sha256, sha256)
   assert.equal(done.connection.lan, true)

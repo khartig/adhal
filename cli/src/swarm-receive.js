@@ -40,7 +40,7 @@ const { parseBootstrap, lanOption } = require('./env')
 const { createConsent, riskWarning } = require('./consent')
 const { createContentionMonitor } = require('./contention')
 const { createEventStream, peerId, connectionField, version } = require('./events')
-const { usage, notAnonymous, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote } = require('./usage')
+const { usage, notAnonymous, windowsFirewallNote, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote } = require('./usage')
 const { relayFlag } = require('./relay-flag')
 
 
@@ -273,9 +273,11 @@ async function main () {
   // the socket closed, which connectionStats allows.
   /** @type {any} */
   let connection = null
+  const firewallNote = windowsFirewallNote(lan !== false)
   if (events) {
     events.emit('start', { version, time: new Date().toISOString(), joinTimeout: timeout, refreshInterval: refresh ?? 4000, stdout: parsed.toStdout, relay: parsed.relayThrough !== null, refusePeerRelay: parsed.refusePeerRelay, lan: lan !== false })
     events.emit('warning', { kind: 'not-anonymous', message: notAnonymous(lan !== false) })
+    if (firewallNote) events.emit('warning', { kind: 'windows-firewall', message: firewallNote })
     for (const warning of held) events.emit('warning', warning)
   }
   // The topic is a commitment to the nameplate, and this line lands in
@@ -284,6 +286,8 @@ async function main () {
   say(`[swarm-receive] joining topic${parsed.verbose ? ` ${topic.toString('hex')}` : ''} (refresh=${refresh ?? 4000}ms, timeout=${timeout}ms)`)
   // Q-09: before anything connects, so nobody learns it afterwards.
   say(`[swarm-receive] note: ${notAnonymous(lan !== false)}`)
+  // Before the LAN sockets open, which is what makes Windows ask.
+  if (firewallNote) say(`[swarm-receive] note: ${firewallNote}`)
   const contention = createContentionMonitor({
     label: 'swarm-receive',
     log: events

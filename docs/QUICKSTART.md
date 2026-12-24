@@ -204,6 +204,9 @@ sudo ufw reload
 
 On macOS, if asked whether `node` may accept incoming connections, or
 whether your terminal may find devices on the local network, allow it.
+On Windows, if asked about Node.js, allow it on private networks. Windows
+asks only once; if you chose Cancel, see "Windows Firewall" in
+[`WINDOWS-SETUP.md`](WINDOWS-SETUP.md#6-run-the-tests) to be asked again.
 Guest Wi-Fi networks usually keep their devices apart, so two computers
 on one find each other only over the internet.
 
