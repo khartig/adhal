@@ -726,9 +726,11 @@ with the LAN path.
 As of W16. Each one names the work item that would close it, or says why
 it stays open.
 
-- **Canceling is little tested on real Windows.** On a laptop, only a
-  Ctrl-C while waiting for a peer has been tried (it exits with 130, by
-  hand). CI cannot send a real Ctrl-C there, and skips those tests.
+- **Canceling is little tested on real Windows.** On a laptop,
+  Ctrl-C has been tried by hand while waiting for a peer (it exits with
+  130) and in the middle of receiving a file, where the sender was told
+  of the cancel. One press was enough each time. CI cannot send a real
+  Ctrl-C there, and skips those tests.
 - **No independent review** of the cryptographic composition (Q-05). It
   comes after the wire format is frozen (W17), against the claims in
   [`PROTOCOL.md`](PROTOCOL.md) §12. The review that produced W15 was

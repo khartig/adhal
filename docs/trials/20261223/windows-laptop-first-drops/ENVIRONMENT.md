@@ -58,7 +58,7 @@ One Ctrl-C in an ordinary PowerShell window, while `swarm-receive.js` waited for
 
 `os.networkInterfaces()` with no VPN connected: `Wi-Fi` (IPv6, IPv4) and `Loopback Pseudo-Interface 1` (both internal). With Avast's VPN connected, the same two and `Avast SecureLine VPN WireGuard` (IPv6, IPv4).
 
-The engine these drops ran did not recognize that name as a tunnel: it knew only macOS and Linux names. It would have used the interface for LAN discovery if its IPv4 address is a private one, which was not recorded. No drop was run with the VPN connected. The name is recognized since. Its MAC address is all zeros, as loopback's is, and the Wi-Fi's is not; that is now checked too.
+The engine these drops ran did not recognize that name as a tunnel: it knew only macOS and Linux names. It would have used the interface for LAN discovery if its IPv4 address is a private one, which was not recorded. None of these drops was run with the VPN connected. The name is recognized since. Its MAC address is all zeros, as loopback's is, and the Wi-Fi's is not; that is now checked too.
 
 ## Links at a name about to be created
 
@@ -93,7 +93,14 @@ Done on 2026-12-24, with the two 0.2.1 packages built from the release's working
 
 Ctrl-C while the installed `ad-hal-receive` waited for a peer: the first time, it was pressed a second time before the program had exited. In a few more tries, one press was enough each time, sometimes taking a couple of seconds to exit.
 
+## 0.2.1 from npm, with a VPN connected
+
+Done on 2026-12-24, after 0.2.1 was released, with it installed from npm on the laptop. Avast's VPN was connected throughout. The Mac was on Starlink and the laptop on Comcast.
+
+- Drops completed both ways, over the DHT, and the SHA-256 hashes matched.
+- One Ctrl-C on the laptop, in the middle of receiving a file from the Mac, was enough to stop it. The Mac was told: it printed `[swarm-send] the peer canceled the transfer: canceled at the keyboard`.
+
 ## Open
 
-- A drop with a VPN connected on the Windows side.
+- A drop over the local network with a VPN connected on the Windows side. The ones above were between different networks.
 - The macOS → Windows drop, prompt refused, with no internet. With the LAN blocked and no DHT it should fail; not run.
