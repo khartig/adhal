@@ -46,6 +46,7 @@ const {
 const { sealedSender } = require('../test-helpers/sealed')
 const { assertSameBytes } = require('../test-helpers/bytes')
 const { cannotLink } = require('../test-helpers/links')
+const { receiveFileAsOnWindows } = require('../test-helpers/windows-opens')
 const { describeError } = require('../src/report')
 
 async function tmpDir (t, label) {
@@ -294,11 +295,8 @@ test('a pre-planted .part symlink cannot redirect the write out of the directory
 // in a Startup folder, say. Different from the test above in the one way
 // that matters on Windows. POSIX says open(O_CREAT|O_EXCL) fails on any
 // symlink, dangling or not. Windows maps 'wx' to CreateFile(CREATE_NEW),
-// which follows a reparse point unless told not to, and whether it then
-// refuses because the link exists or creates the file the link names was
-// unmeasured. The test above passing on Windows settles the first case,
-// not this one. Here, a pass means the plant was refused; a failure says
-// which way it went.
+// which follows a dangling one and creates the file it names, as this test
+// found on the CI runner, so the engine never opens at that name there.
 test('a pre-planted dangling .part symlink cannot create the file it names', { skip: cannotLink('symlink') }, async (t) => {
   const root = await tmpDir(t, 'harden-dangling')
   const outputDir = path.join(root, 'downloads')
@@ -322,14 +320,15 @@ test('a pre-planted dangling .part symlink cannot create the file it names', { s
   assert.deepEqual(await fs.promises.readFile(outcome.value.path), body, story)
 })
 
-// The race the before-open lstat cannot see, on every platform: the
-// dangling link arrives after the lstat and before the open. The lstat is
-// made to lose that race, and the open is made to do what Windows'
-// CREATE_NEW does with a link -- follow it and create its target -- which
-// is what CI measured there. The check after the open must then refuse
-// before a byte is written: the target exists, empty, and the receive
-// fails with ELOOP rather than reporting success.
-test('a dangling .part symlink swapped in after the lstat is refused after the open, with nothing written', { skip: cannotLink('symlink') }, async (t) => {
+// Where there is O_NOFOLLOW, the open is made at the `.part` name itself.
+// O_EXCL refuses a link there, so this is the check behind it: the lstat
+// is made to lose the race, and the open is made to follow the link, as a
+// filesystem that ignored O_EXCL would. The check after the open must
+// refuse before a byte is written. Windows never opens at that name; the
+// tests after this one cover what it does instead.
+const OPENS_AT_PART = fs.constants.O_NOFOLLOW ? false : 'no O_NOFOLLOW here (Windows): the partial is not opened at its .part name; the junction tests cover what is done instead'
+
+test('a dangling .part symlink swapped in after the lstat is refused after the open, with nothing written', { skip: OPENS_AT_PART || cannotLink('symlink') }, async (t) => {
   const root = await tmpDir(t, 'harden-dangling-race')
   const outputDir = path.join(root, 'downloads')
   await fs.promises.mkdir(outputDir)
@@ -357,6 +356,169 @@ test('a dangling .part symlink swapped in after the lstat is refused after the o
   assert.equal(outcome.error.code, 'ELOOP', outcome.error.message)
   assert.equal((await fs.promises.stat(planted)).size, 0, 'nothing written where the link points')
   assert.equal((await realLstat(partPath)).isSymbolicLink(), true, 'and the link is not ours to remove')
+})
+
+// --- opening a partial on Windows ------------------------------------------
+//
+// An exclusive open follows a dangling link there and creates what it
+// names, and any user can make a junction. So the engine opens a random
+// name and links it to `.part`. These run that path on every platform; on
+// Windows the junctions, the links, and the renames are the real thing.
+// Elsewhere a 'junction' is a symlink, and followLinksOnOpen makes an
+// exclusive open do what Windows' does.
+
+/** An output directory, and a name outside it that must never be created. */
+async function windowsFixture (/** @type {any} */ t, /** @type {string} */ label) {
+  const root = await tmpDir(t, label)
+  const outputDir = path.join(root, 'downloads')
+  const startup = path.join(root, 'startup')
+  await fs.promises.mkdir(outputDir)
+  await fs.promises.mkdir(startup)
+  const body = Buffer.from('redirected payload')
+  return {
+    outputDir,
+    startup,
+    planted: path.join(startup, 'evil.bat'),
+    partPath: path.join(outputDir, 'loot.bin.part'),
+    body,
+    receive: () => {
+      const sender = sealedSender()
+      const received = receiveFileAsOnWindows(sender.socket, outputDir, { ...sender.keys })
+      sender.offer(manifestFor(body, { name: 'loot.bin' }), body).catch(() => {})
+      return received.then(
+        (/** @type {any} */ value) => ({ value, error: null }),
+        (/** @type {any} */ error) => ({ value: null, error })
+      )
+    }
+  }
+}
+
+function followLinksOnOpen (/** @type {any} */ t) {
+  const realOpen = fs.promises.open
+  t.mock.method(fs.promises, 'open', async (/** @type {any} */ p, /** @type {any} */ flags, /** @type {any[]} */ ...rest) => {
+    const target = flags === 'wx' ? await fs.promises.readlink(p).catch(() => p) : p
+    return realOpen(target, flags, ...rest)
+  })
+}
+
+const noHardLinks = async () => { throw Object.assign(new Error('no hard links here'), { code: 'EISDIR' }) }
+
+test('on Windows, a fresh partial leaves only the received file, with and without hard links', async (t) => {
+  for (const links of [true, false]) {
+    await t.test(links ? 'hard links' : 'none, as on exFAT', async (t) => {
+      const { outputDir, body, receive } = await windowsFixture(t, 'harden-win-plain')
+      if (!links) t.mock.method(fs.promises, 'link', noHardLinks)
+      const opened = t.mock.method(fs.promises, 'open')
+      const outcome = await receive()
+      assert.equal(outcome.error, null, outcome.error && outcome.error.message)
+      assert.deepEqual(await fs.promises.readFile(outcome.value.path), body)
+      assert.deepEqual(await fs.promises.readdir(outputDir), ['loot.bin'])
+      const created = opened.mock.calls.filter((call) => call.arguments[1] === 'wx').map((call) => path.basename(String(call.arguments[0])))
+      assert.equal(created.length, 1)
+      assert.match(created[0], /^\.adhal-[0-9a-f]{32}$/, 'the exclusive open is at a name no one can predict')
+    })
+  }
+})
+
+test('on Windows, a dangling junction planted at .part is never followed, with and without hard links', async (t) => {
+  for (const links of [true, false]) {
+    await t.test(links ? 'hard links' : 'none, as on exFAT', async (t) => {
+      const { outputDir, startup, planted, partPath, body, receive } = await windowsFixture(t, 'harden-win-planted')
+      await fs.promises.symlink(planted, partPath, 'junction')
+      followLinksOnOpen(t)
+      if (!links) t.mock.method(fs.promises, 'link', noHardLinks)
+      const outcome = await receive()
+      assert.deepEqual(await fs.promises.readdir(startup), [], 'the junction was followed')
+      assert.equal(outcome.error, null, outcome.error && outcome.error.message)
+      assert.deepEqual(await fs.promises.readFile(outcome.value.path), body)
+      assert.deepEqual((await fs.promises.readdir(outputDir)).sort(), ['loot.bin', 'loot.bin.part'])
+      assert.equal((await fs.promises.lstat(partPath)).isSymbolicLink(), true, 'the junction is not ours to remove')
+    })
+  }
+})
+
+test('on Windows, a dangling junction swapped in at the last moment creates nothing where it points', async (t) => {
+  // The race itself. The junction appears at `.part` right after the last
+  // look at the name, whichever call that is: after an lstat has said the
+  // name is free, or just before the link. Opening at `.part` after an
+  // lstat, as the engine once did, creates the planted file here.
+  for (const links of [true, false]) {
+    await t.test(links ? 'hard links' : 'none, as on exFAT', async (t) => {
+      const { outputDir, startup, planted, partPath, body, receive } = await windowsFixture(t, 'harden-win-race')
+      followLinksOnOpen(t)
+      const realLstat = fs.promises.lstat
+      const realLink = fs.promises.link
+      let swapped = false
+      const swap = async () => {
+        if (swapped) return
+        swapped = true
+        await fs.promises.symlink(planted, partPath, 'junction')
+      }
+      t.mock.method(fs.promises, 'lstat', async (/** @type {any} */ p, /** @type {any} */ options) => {
+        try {
+          return await realLstat(p, options)
+        } catch (err) {
+          if (p === partPath && !options) await swap()
+          throw err
+        }
+      })
+      t.mock.method(fs.promises, 'link', async (/** @type {any} */ from, /** @type {any} */ to) => {
+        if (!links) return noHardLinks()
+        if (to === partPath) await swap()
+        return realLink(from, to)
+      })
+      const outcome = await receive()
+      assert.equal(swapped, true, 'the race was run')
+      assert.deepEqual(await fs.promises.readdir(startup), [], 'the junction was followed')
+      assert.deepEqual((await fs.promises.readdir(outputDir)).filter((name) => name.startsWith('.adhal-')), [], 'no random name left behind')
+      if (links) {
+        assert.equal(outcome.error, null, outcome.error && outcome.error.message)
+        assert.deepEqual(await fs.promises.readFile(outcome.value.path), body)
+      } else if (outcome.error) {
+        // rename onto a junction is refused on Windows, and replaces the
+        // symlink that stands in for one elsewhere. Either is safe.
+        assert.equal(outcome.error.code, 'EPERM', outcome.error.message)
+      }
+    })
+  }
+})
+
+test('on Windows, a file swapped in at the random name is refused before a byte is written', async (t) => {
+  // The name cannot be guessed, but it can be seen once it exists.
+  const { outputDir, startup, partPath, receive } = await windowsFixture(t, 'harden-win-swap')
+  const other = path.join(startup, 'other.txt')
+  await fs.promises.writeFile(other, 'ORIGINAL')
+  const realLink = fs.promises.link
+  t.mock.method(fs.promises, 'link', async (/** @type {any} */ from, /** @type {any} */ to) => {
+    if (to === partPath) {
+      await fs.promises.unlink(from)
+      await realLink(other, from)
+    }
+    return realLink(from, to)
+  })
+  const outcome = await receive()
+  assert.ok(outcome.error, 'the receive must not succeed')
+  assert.equal(outcome.error.code, 'ELOOP', outcome.error.message)
+  assert.equal(await fs.promises.readFile(other, 'utf8'), 'ORIGINAL')
+  assert.deepEqual((await fs.promises.readdir(outputDir)).filter((name) => name.startsWith('.adhal-')), [])
+})
+
+test('on Windows, a partial that cannot be named is refused, and its random name removed', async (t) => {
+  await t.test('every .part name is taken', async (t) => {
+    const { outputDir, partPath, receive } = await windowsFixture(t, 'harden-win-full')
+    fs.writeFileSync(partPath, '')
+    for (let n = 1; n <= 1000; n++) fs.writeFileSync(`${partPath}.${n}`, '')
+    const outcome = await receive()
+    assert.equal(outcome.error && outcome.error.code, 'ERR_EXISTS')
+    assert.equal((await fs.promises.readdir(outputDir)).length, 1001)
+  })
+  await t.test('the link fails for another reason', async (t) => {
+    const { outputDir, receive } = await windowsFixture(t, 'harden-win-link-fails')
+    t.mock.method(fs.promises, 'link', async () => { throw Object.assign(new Error('disk error'), { code: 'EIO' }) })
+    const outcome = await receive()
+    assert.equal(outcome.error && outcome.error.code, 'EIO')
+    assert.deepEqual(await fs.promises.readdir(outputDir), [])
+  })
 })
 
 // --- sizes ----------------------------------------------------------------

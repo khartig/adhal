@@ -114,8 +114,8 @@ its gates in §6):
 
 **Platform order: macOS + Linux → Windows → Android → iOS.** macOS and
 Linux are where development, testing, and every measurement so far have
-run, and where #4 lands. The Windows CLI is supported since 2026-12-23,
-with one race still to fix (THREAT-MODEL §10). **iOS is worth sizing early:**
+run, and where #4 lands. The Windows CLI is supported since 2026-12-23.
+**iOS is worth sizing early:**
 Holepunch's Bare runtime *may* make it reachable, which is unverified, and
 "cross-OS including iOS, with no server" is the strongest version of this
 project's story.
@@ -166,7 +166,7 @@ has all 21).
 |---|---|---|
 | Q-04 layered throttling (per-source, per-key budgets) | After W14 | A Sybil attacker rotates both identifiers. W15c makes the attack visible, and W14's data shows whether it happens. |
 | Q-05 independent cryptographic review | After W17 | Reviewing a moving spec wastes the review. |
-| Q-07 Windows as a required CI leg | Done 2026-12-23 | Windows is supported since then. One race in opening a partial is accepted for now and still to fix (THREAT-MODEL §10). |
+| Q-07 Windows as a required CI leg | Done 2026-12-23 | Windows is supported since then. The race in opening a partial that was accepted then is fixed (2026-12-24, THREAT-MODEL §6). |
 | Q-09 length padding, re-announce back-off | Padding: only if file-size confidentiality becomes a stated goal. Back-off: after W14 | Padding is a protocol change, a negotiated capability and a new message type, since v2 has nowhere to carry it. Back-off changes nothing on the wire, but it matters only for a join timeout the user lengthens, and the 4 s refresh was set by measurement. |
 | Q-10 relay invariants | Before the relay leaves experimental | Written into THREAT-MODEL §8 as merge gates (W16). The relay exists since 2026-11-12: all six gates are met: 1 to 3 on 2026-11-15, and 4 and 5 on 2026-11-19, after they were reworded on 2026-11-18, when caps on the relay itself moved to the relay host. The relay trials of 2026-11-13 and 2026-11-24 left two problems open. Relayed attempts that close before the handshake were Hyperswarm's tie-break, found by the trace of 2026-11-28 and fixed (`waitForOwnPunch`, confirmed on the run of 2026-12-01). Transfers lost mid-file are loss on the machines' own network paths, the Mac's and on 2026-12-01 Linux's too, per sluice's byte counts; no relay or Adhal change addresses that. Decided on 2026-12-02: neither holds `--relay` back any longer, and it leaves experimental with sluice's first release (§8, the order from here, step 2). Done on 2026-12-05: `sluice-relay` 0.1.0 published, and `--relay` out of experimental. Resume's half is already met: nothing is persisted, and PREFIX re-hashes the prefix. |
 

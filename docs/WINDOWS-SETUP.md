@@ -2,11 +2,10 @@
 
 For running and testing Adhal from source on Windows. To only use it,
 see [`QUICKSTART.md`](QUICKSTART.md). Windows has been supported since
-2026-12-23, on x64, with one known gap
-([`THREAT-MODEL.md`](THREAT-MODEL.md) §10).
+2026-12-23, on x64.
 
 What is known so far comes from the CI Windows runner, a GitHub-hosted
-`windows-latest` image, x64: the full suite passes there, with 7 tests
+`windows-latest` image, x64: the full suite passes there, with 8 tests
 skipped for reasons the runner cannot provide (listed under step 6).
 One laptop (Windows 11 25H2, x64) has also been set up with these steps,
 with Node.js from fnm (step 3). It has run the full suite and dropped a
@@ -182,8 +181,8 @@ Another firewall product changes this. With Avast's firewall on, and the
 Wi-Fi marked safe in it, no prompt appeared and drops paired over the LAN
 both ways.
 
-What the CI runner reports, for comparison: the CLI package passes with 7
-skipped, and the conformance package passes all 93. The 7 skips are:
+What the CI runner reports, for comparison: the CLI package passes with 8
+skipped, and the conformance package passes all 93. The 8 skips are:
 
 - three Ctrl-C tests: they need the test's child process alone in its
   console, and on the runner it is not. Nor was it on the laptop, with
@@ -194,9 +193,11 @@ skipped, and the conformance package passes all 93. The 7 skips are:
 - one test that needs POSIX file permissions;
 - one race test that pins `O_NOFOLLOW`, which Windows does not have. The
   check that stands in for it there is covered by another test that does
-  run.
+  run;
+- one race test for opening a new partial at its `.part` name, which is
+  not done on Windows. The junction tests cover what is done instead.
 
-A machine that does not let you create symlinks skips 6 more, each saying
+A machine that does not let you create symlinks skips 5 more, each saying
 so. Windows refuses symlinks to an ordinary user unless Developer Mode is
 on, and the laptop refused them. Turning on Developer Mode should let
 these tests run.

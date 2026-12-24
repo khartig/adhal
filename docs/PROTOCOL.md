@@ -1477,12 +1477,6 @@ different adversary, and §12.3 says what it can do.
    They carry the bytes and decide whether a drop connects at all, and
    nothing above depends on them (§3.3). Availability does, and is not
    claimed.
-8. **No race-free open of a partial on Windows.** Windows has no
-   `O_NOFOLLOW`, and its `O_EXCL` follows a dangling symlink or
-   junction. Checks before and after the open stand in for both, and one
-   race remains: a link swapped in during a fresh open can create an
-   empty file where it points
-   ([`THREAT-MODEL.md`](THREAT-MODEL.md) §10).
 
 ### 12.4 What the claims rest on
 

@@ -1295,6 +1295,11 @@ function safeOutputName (outputDir, declaredName, options = {}) {
 // can still offer Replace on top of it.
 const MAX_SUFFIX_ATTEMPTS = 1000
 
+// What link() fails with where the filesystem has no hard links. EISDIR is
+// Windows: CreateHardLink gives ERROR_INVALID_FUNCTION on a volume without
+// them (exFAT, FAT32), and libuv maps that to EISDIR (src/win/error.c).
+const NO_HARD_LINKS = new Set(['EPERM', 'ENOSYS', 'EXDEV', 'ENOTSUP', 'EISDIR'])
+
 /**
  * `report.pdf` -> `report (1).pdf`, `report (2).pdf`, ...
  * The extension is preserved rather than appended-past, because a name
@@ -1355,7 +1360,7 @@ async function publish (partPath, outputPath, { replace = false }) {
         return { path: candidate, method: 'link' }
       } catch (err) {
         if (err.code === 'EEXIST') continue
-        if (err.code !== 'EPERM' && err.code !== 'ENOSYS' && err.code !== 'EXDEV' && err.code !== 'ENOTSUP') throw err
+        if (!NO_HARD_LINKS.has(err.code)) throw err
         // No hard links here. Fall through to the racy path and stay on
         // it for the remaining candidates rather than retrying link().
         linkable = false
@@ -1406,26 +1411,17 @@ async function heldAtPath (handle, filePath) {
  * ~/.ssh/authorized_keys cannot turn "write into the output directory"
  * into "write anywhere".
  *
- * ON WINDOWS O_EXCL DOES NOT REFUSE A DANGLING LINK. libuv opens 'wx' as
- * CreateFile(CREATE_NEW) without FILE_FLAG_OPEN_REPARSE_POINT, which Node
- * gives no way to ask for, so a `.part` symlink to a file that does not
- * exist yet is followed and that file created -- measured on the CI
- * Windows runner (cli/test/hardening.test.js, the dangling-link test),
- * where a planted link to `startup/evil.bat` created it and the receive
- * reported success. A link to a file that exists is refused there as
- * here. So two checks around the open, on every platform:
+ * ON WINDOWS O_EXCL DOES NOT REFUSE A DANGLING LINK, so nothing is ever
+ * opened at the `.part` name there: see openPartialUnpredictably.
+ *
+ * Two checks stand around the open here all the same, for a filesystem
+ * that does not keep O_EXCL's promise:
  *
  *   - before: anything at all at the name, a dangling link included, makes
- *     it taken. lstat sees the link itself. This stops a link that was
- *     planted ahead of time, which is the attack the predictable `.part`
- *     name invites.
+ *     it taken. lstat sees the link itself.
  *   - after, before a byte is written: the name must be the file the
- *     handle holds (heldAtPath). This catches a link swapped in between
- *     the two. On Windows that open has already created the file the
- *     link named -- empty, and it stays empty: the receive is refused with
- *     ELOOP, the code O_NOFOLLOW gives on POSIX, and nothing is written.
- *     Removing that file would mean resolving the attacker's link again,
- *     so it is left, and the error names it.
+ *     handle holds (heldAtPath). If not, the receive is refused with
+ *     ELOOP, the code O_NOFOLLOW gives, and nothing is written.
  *
  * A crashed receiver leaves a `.part` behind, and with O_EXCL a plain
  * retry would then fail forever -- so a taken name is suffixed rather
@@ -1438,6 +1434,7 @@ async function heldAtPath (handle, filePath) {
  * @returns {Promise<{ stream: fs.WriteStream, partPath: string, handle: fs.promises.FileHandle }>}
  */
 async function openPartial (outputPath) {
+  if (!fs.constants.O_NOFOLLOW) return openPartialUnpredictably(outputPath)
   for (let n = 0; n <= MAX_SUFFIX_ATTEMPTS; n++) {
     const partPath = n === 0 ? `${outputPath}.part` : `${outputPath}.part.${n}`
     try {
@@ -1455,21 +1452,111 @@ async function openPartial (outputPath) {
     }
     if (!(await heldAtPath(handle, partPath))) {
       await handle.close().catch(() => {})
-      throw Object.assign(
-        new Error(`refusing to write the partial: ${JSON.stringify(partPath)} became a link, or another file, while it was opened; if it was a link, an empty file may have been created where it pointed`),
-        { code: 'ELOOP', partPath }
-      )
+      throw partialSwapped(partPath)
     }
     // The handle's own stream, not `createWriteStream(path)`: reopening
     // by path would discard the exclusive open we just won and race the
     // symlink back in. Closing the stream closes the handle.
     return { stream: handle.createWriteStream(), partPath, handle }
   }
-  throw new TransferError(
+  throw noPartialName(outputPath)
+}
+
+/** @param {string} partPath */
+function partialSwapped (partPath) {
+  return Object.assign(
+    new Error(`refusing to write the partial: ${JSON.stringify(partPath)} became a link, or another file, while it was opened`),
+    { code: 'ELOOP', partPath }
+  )
+}
+
+/** @param {string} outputPath */
+function noPartialName (outputPath) {
+  return new TransferError(
     'ERR_EXISTS',
     `cannot open a partial file for ${JSON.stringify(path.basename(outputPath))}: every candidate .part name is taken`,
     { outputPath }
   )
+}
+
+/**
+ * openPartial for Windows, where an exclusive open follows a link. libuv
+ * opens 'wx' as CreateFile(CREATE_NEW) without
+ * FILE_FLAG_OPEN_REPARSE_POINT, which Node gives no way to ask for, so a
+ * dangling symlink or junction at the name is followed and the file it
+ * names created: an empty file wherever the planter chose. Any user can
+ * make a junction. An lstat before the open leaves a race, and a check
+ * after it comes too late, once that file exists.
+ *
+ * So the open is done at a name nobody can plant a link at, because it is
+ * 128 random bits, and the file is then given its `.part` name by an
+ * operation that does not follow a link there. link() fails with EEXIST on
+ * anything at the name, a dangling link of any kind included, which is
+ * also the exclusivity O_EXCL gives. All of this was measured on Windows
+ * 11 (docs/trials/20261223/windows-laptop-first-drops).
+ *
+ * Without hard links (exFAT), an lstat and then a rename: a file that takes
+ * the name between the two can be replaced, but rename does not follow a
+ * link there either, so nothing is created anywhere else.
+ *
+ * The random name is visible once it exists, so another file could be
+ * swapped in at it before the link. heldAtPath, before a byte is written,
+ * refuses that.
+ *
+ * A crash partway leaves an empty `.adhal-*` file, or an empty `.part`
+ * that is not resumed because it has two links.
+ *
+ * @param {string} outputPath
+ * @returns {Promise<{ stream: fs.WriteStream, partPath: string, handle: fs.promises.FileHandle }>}
+ */
+async function openPartialUnpredictably (outputPath) {
+  const randomPath = path.join(path.dirname(outputPath), `.adhal-${crypto.randomBytes(16).toString('hex')}`)
+  const handle = await fs.promises.open(randomPath, 'wx')
+  try {
+    const partPath = await namePartial(randomPath, outputPath)
+    if (!(await heldAtPath(handle, partPath))) throw partialSwapped(partPath)
+    return { stream: handle.createWriteStream(), partPath, handle }
+  } catch (err) {
+    await handle.close().catch(() => {})
+    await fs.promises.unlink(randomPath).catch(() => {})
+    throw err
+  }
+}
+
+/**
+ * Moves the file at `randomPath` to the first free `.part` name, without
+ * following a link at it.
+ * @param {string} randomPath
+ * @param {string} outputPath
+ * @returns {Promise<string>} the name it took
+ */
+async function namePartial (randomPath, outputPath) {
+  let linkable = true
+  for (let n = 0; n <= MAX_SUFFIX_ATTEMPTS; n++) {
+    const partPath = n === 0 ? `${outputPath}.part` : `${outputPath}.part.${n}`
+    if (linkable) {
+      try {
+        await fs.promises.link(randomPath, partPath)
+      } catch (err) {
+        if (err.code === 'EEXIST') continue
+        if (!NO_HARD_LINKS.has(err.code)) throw err
+        linkable = false
+      }
+      if (linkable) {
+        await fs.promises.unlink(randomPath)
+        return partPath
+      }
+    }
+    try {
+      await fs.promises.lstat(partPath)
+      continue // taken, by a file, a directory, or a link of any kind
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err
+    }
+    await fs.promises.rename(randomPath, partPath)
+    return partPath
+  }
+  throw noPartialName(outputPath)
 }
 
 /**
@@ -1633,8 +1720,8 @@ async function checkFreeSpace (dir, size) {
 // intended peer, not a trustworthy one.
 //
 //   - It no longer overwrites. See `publish`.
-//   - The partial is opened O_EXCL, so a planted symlink cannot redirect
-//     the write. See `openPartial`.
+//   - The partial is opened O_EXCL, or on Windows at a random name, so a
+//     planted link cannot redirect the write. See `openPartial`.
 //   - A declared size is capped and checked against free space before
 //     anything is opened.
 //   - `writeStream.write()`'s return value is honored. It was discarded,

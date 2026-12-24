@@ -72,6 +72,8 @@ Measured on 2026-12-24 with a throwaway script, not in the repository, in a temp
 
 The symlink rows are from an elevated PowerShell window; an ordinary one refused to make them (`EPERM`). The junction row was the same in both, so following a link this way needs no elevation. Neither the hard link nor the rename created anything outside the folder.
 
+The engine these drops ran opened its partial with `wx` at the `.part` name. Since 2026-12-24 it creates the file under a random name and hard-links it there, or renames it where there are no hard links.
+
 ## Open
 
 - A drop with a VPN connected on the Windows side.

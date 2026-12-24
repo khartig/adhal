@@ -36,7 +36,7 @@ and
 [`swarm-receive.js`](https://github.com/khartig/adhal/blob/main/cli/src/swarm-receive.js).
 
 Node.js ≥ 24, on macOS, Linux, or, after 0.2.0, Windows (x64). Adhal is
-not anonymous, and Windows has one known gap; the
+not anonymous; the
 [threat model](https://github.com/khartig/adhal/blob/main/docs/THREAT-MODEL.md)
 says what is and is not claimed.
 

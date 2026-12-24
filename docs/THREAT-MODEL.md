@@ -309,7 +309,7 @@ and is covered by tests in `cli/test/hardening.test.js`.
 | Attack | Before | Now |
 | --- | --- | --- |
 | Overwrite `~/.zshrc`, `package.json`, `id_rsa` | `fs.rename` overwrote; output dir defaults to `process.cwd()` | Never replaces a file it did not create; lands `name (1)` instead. `--replace` opts back in |
-| Redirect the write via a planted `<name>.part` symlink | `createWriteStream` followed it | Any entry at the name, a dangling link included, makes it taken; the partial is opened `O_CREAT\|O_EXCL`; and after the open the name must be the file the handle holds. On POSIX `O_EXCL` alone refuses symlinks. On Windows it follows a dangling one, or a dangling junction, and creates its target (measured in CI and on a laptop), which is why the checks around it exist |
+| Redirect the write via a planted `<name>.part` symlink | `createWriteStream` followed it | Any entry at the name, a dangling link included, makes it taken; the partial is opened `O_CREAT\|O_EXCL`; and after the open the name must be the file the handle holds. On POSIX `O_EXCL` alone refuses symlinks. On Windows it follows a dangling symlink or junction and creates its target (measured in CI and on a laptop), so there nothing is opened at that name: the file is created under a random name and hard-linked to `.part`, which fails on anything already there. Without hard links (exFAT), an `lstat` and a rename: a file put at `.part` between the two can be replaced, but a link there is not followed |
 | Forge a log line, clear the terminal, spoof a filename with RLO | Names printed and written raw | Control and bidi characters refused; everything printed through `displayName()` |
 | NTFS alternate data stream (`foo:stream`) | Written as given | `<>:"\|?*` transformed, on every platform |
 | Invisible trailing dot/space (`a.exe. ` vs `a.exe`) | Written as given | Stripped |
@@ -327,9 +327,9 @@ it ([`PROTOCOL.md`](PROTOCOL.md) §7). The partial is a predictable name in
 a directory other things can write to, so it is not trusted:
 
 - It is reopened with `O_NOFOLLOW`, so a planted symlink fails to open
-  rather than redirecting the write (`O_EXCL` gives a fresh partial the
-  same protection on POSIX). Where there is no `O_NOFOLLOW`, an `lstat`
-  before the open and a check after it, that the name is the file the
+  rather than redirecting the write (a fresh partial is protected as the
+  table above says). Where there is no `O_NOFOLLOW`, an `lstat` before
+  the open and a check after it, that the name is the file the
   handle holds, refuse the link before anything is read or written.
 - It must have exactly one link, because a planted hard link to a file
   elsewhere on the volume is a regular file and only its link count gives
@@ -726,17 +726,6 @@ with the LAN path.
 As of W16. Each one names the work item that would close it, or says why
 it stays open.
 
-- **On Windows, one race in opening a partial is still to be fixed.**
-  Windows has been supported since 2026-12-23 with this gap known and
-  accepted, not closed. It has no `O_NOFOLLOW`, and its `O_EXCL` follows
-  a dangling symlink or junction. Checks before and after each open of a
-  partial refuse a planted link before a byte is written, but a link
-  swapped in during a fresh open can still create an empty file where it
-  points.
-  Exploiting it takes write access to the output directory and winning
-  the race, and no special rights: any user can make a junction, and an
-  open that follows one creates the file (measured on a Windows 11
-  laptop, 2026-12-24). No work item has a fix for it yet.
 - **Canceling is little tested on real Windows.** On a laptop, only a
   Ctrl-C while waiting for a peer has been tried (it exits with 130, by
   hand). CI cannot send a real Ctrl-C there, and skips those tests.

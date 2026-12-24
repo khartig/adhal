@@ -73,11 +73,7 @@ What to know before using it:
   on, the default, a waiting drop and its address are also visible to
   everyone on the local network (`--no-lan` stops that). Both CLIs say
   so when they start.
-- **Windows is supported from the release after 0.2.0**, on x64, with one
-  known gap: someone who can already write to the folder you receive
-  into may be able to make a receive create an empty file somewhere
-  else ([`THREAT-MODEL.md`](docs/THREAT-MODEL.md)
-  §10).
+- **Windows is supported from the release after 0.2.0**, on x64.
 
 New in 0.2.0: LAN discovery, which finds the peer on the local network
 with no DHT needed, so two machines can drop a file with no internet. It

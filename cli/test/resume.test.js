@@ -788,7 +788,8 @@ async function fileHandlePrototype () {
 // Simulated on macOS by masking O_NOFOLLOW out of the open's flags, the
 // lost race does not merely follow the link -- the partial adopted is the
 // link's target, truncated to a boundary and written with the sender's
-// bytes. That is a known gap on Windows, not a property this test checks.
+// bytes. heldAtPath, after the open, is what stops that on Windows, and
+// this test's mock blinds it too; the O_NOFOLLOW-masked test covers it.
 const NO_FOLLOW_SKIP = fs.constants.O_NOFOLLOW ? false : 'no O_NOFOLLOW here (Windows): the open itself cannot refuse a link; the check after it is pinned by the O_NOFOLLOW-masked test instead'
 
 test('a .part that becomes a symlink after it was checked is still never followed', { skip: NO_FOLLOW_SKIP || cannotLink('symlink') }, async (t) => {
