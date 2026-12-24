@@ -11,7 +11,8 @@ takes about five minutes. Both computers need the steps in "Install."
 
 ## What you need
 
-- **macOS or Linux** on both computers. Windows is not supported yet.
+- **macOS, Linux, or Windows** on each computer, in any mix. Windows is
+  supported from the release after 0.2.0, on x64.
 - **Node.js 24 or newer** on both computers. Adhal is distributed through
   npm, the package manager that comes with Node.js.
 - **An internet connection** on both computers, or both on the same
@@ -37,6 +38,9 @@ your usual package manager:
 ```bash
 brew install node          # macOS, with Homebrew
 ```
+
+On Windows, use the installer from nodejs.org, and run the commands in
+this guide in PowerShell.
 
 Then open a new terminal and run `node -v` again.
 

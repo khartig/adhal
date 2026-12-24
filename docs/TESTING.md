@@ -61,8 +61,8 @@ test('a dropped candidate is never counted', slow, async (t) => { ... })
 `test:fast` does. Nothing else differs, so a fast-tier pass is a real pass
 of every fast test, not a smoke test.
 
-CI runs both tiers on Ubuntu 24.04 and macOS, which must pass, and on
-Windows and Ubuntu 26.04, which are advisory. It runs the fast tier first,
+CI runs both tiers on Ubuntu 24.04, macOS, and Windows, which must pass,
+and on Ubuntu 26.04, which is advisory. It runs the fast tier first,
 so an obvious break is reported in seconds.
 
 ### Running part of the suite

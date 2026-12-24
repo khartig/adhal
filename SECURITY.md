@@ -52,7 +52,9 @@ vulnerabilities in this sense:
   lets the peer do, since the code is a bearer capability;
 - denial of service, including burning a drop with 100 wrong guesses;
 - a compromised endpoint, or memory that Node cannot erase;
-- Windows, which is not supported for security purposes yet;
+- on Windows, one known race that can create an empty file outside the
+  output directory ([`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) §10);
+  anything else on Windows is in scope;
 - the `scratch-*` diagnostics in `engine/`, which are not shipped.
 
 ## Official sources

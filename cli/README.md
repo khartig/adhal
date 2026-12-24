@@ -12,7 +12,7 @@ any other package that claims to be Adhal as unofficial.
 
 ## Install
 
-Node.js ≥ 24, on macOS or Linux.
+Node.js ≥ 24, on macOS, Linux, or, after 0.2.0, Windows (x64).
 
 ```bash
 npm install --global @ad-hal/cli
@@ -63,7 +63,10 @@ so check it. What each exit status and event means is in
   or the code. `--no-lan` on both sides turns it off
   ([`LAN-DISCOVERY.md`](https://github.com/khartig/adhal/blob/main/docs/LAN-DISCOVERY.md),
   and the threat model's §9).
-- **Windows is not supported for security purposes** yet.
+- **Windows has one known gap.** Someone who can already write to the
+  folder you receive into, and can create symlinks, may be able to make a
+  receive create an empty file somewhere else
+  ([`THREAT-MODEL.md`](https://github.com/khartig/adhal/blob/main/docs/THREAT-MODEL.md) §10).
 - **A relay sees both IP addresses.** `--relay=<key>` connects through a
   relay you name, only when a direct connection fails. The relay's
   operator sees both IP addresses, connection times, and byte counts,

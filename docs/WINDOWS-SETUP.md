@@ -1,9 +1,9 @@
 # Setting up a Windows machine to run Adhal from source
 
-For testing Adhal on Windows. Windows is the third platform, after macOS
-and Linux, and **it is not supported for security purposes yet**
-([`THREAT-MODEL.md`](THREAT-MODEL.md) §10, Q-07). Use a test machine and
-test files, not a machine or files you would mind exposing.
+For running and testing Adhal from source on Windows. To only use it,
+see [`QUICKSTART.md`](QUICKSTART.md). Windows has been supported since
+2026-12-23, on x64, with one known gap
+([`THREAT-MODEL.md`](THREAT-MODEL.md) §10).
 
 What is known so far comes from the CI Windows runner, a GitHub-hosted
 `windows-latest` image, x64: the full suite passes there, with 7 tests
@@ -12,9 +12,8 @@ One laptop (Windows 11 25H2, x64) has also been set up with these steps,
 with Node.js from fnm (step 3). It has run the full suite and dropped a
 file each way with a Mac on the same network
 ([the record](trials/20261223/windows-laptop-first-drops/ENVIRONMENT.md)).
-Where this guide says what to expect,
-it is what the runner did unless it says otherwise. Record what your
-machine actually does (step 8).
+Where this guide says what to expect, it is what the runner did unless it
+says otherwise. Record what your machine actually does (step 8).
 
 ## 1. Find out what the machine is
 
@@ -241,13 +240,13 @@ Two things vary from one Windows machine to the next, so these are worth
 capturing too:
 
 - **Interface names.** LAN discovery skips VPN tunnels by interface
-  name (`TUNNEL_NAME` in `engine/src/lan.js`), and on Windows each VPN
-  product chooses its own. Avast's is recognized; one without a word like
-  `VPN` or `WireGuard` in it may not be. Record what yours reports, with
-  and without the VPN connected:
+  name, and by their having no MAC address (`TUNNEL_NAME` and `NO_MAC` in
+  `engine/src/lan.js`). On Windows each VPN product chooses its own name.
+  Avast's is recognized both ways. Record what yours reports, with and
+  without the VPN connected:
 
   ```powershell
-  node -e "for (const [n, a] of Object.entries(require('os').networkInterfaces())) console.log(n, a.map((x) => x.family + (x.internal ? ' internal' : '')).join(', '))"
+  node -e "for (const [n, a] of Object.entries(require('os').networkInterfaces())) console.log(n, a.map((x) => x.family + (x.internal ? ' internal' : '') + (x.mac === '00:00:00:00:00:00' ? ' no-MAC' : '')).join(', '))"
   ```
 
   This prints names and address families only, no addresses.

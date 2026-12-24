@@ -67,7 +67,7 @@ that the review did not are `RR-n`, and they are numbered only here.
 
 | Check | Status | Evidence, and what remains |
 |---|---|---|
-| Path traversal in filenames | Covered | `safeWriteName` refuses `/` and `\` on every platform, plus `.`, `..`, NUL, control characters, and bidi overrides. `safeOutputName` checks that the resolved path stays inside the output directory. Existing files are never replaced, and partials are opened `O_EXCL` or `O_NOFOLLOW` with a link-count check (THREAT-MODEL §6). Tested with `../`, `..\..\`, and `/etc/passwd` (`manifest.test.js`). Windows is not supported for security purposes (Q-07). See RR-6 for the display spoofs that remain. |
+| Path traversal in filenames | Covered | `safeWriteName` refuses `/` and `\` on every platform, plus `.`, `..`, NUL, control characters, and bidi overrides. `safeOutputName` checks that the resolved path stays inside the output directory. Existing files are never replaced, and partials are opened `O_EXCL` or `O_NOFOLLOW` with a link-count check (THREAT-MODEL §6). Tested with `../`, `..\..\`, and `/etc/passwd` (`manifest.test.js`). On Windows one race remains, which can create an empty file elsewhere (THREAT-MODEL §10). See RR-6 for the display spoofs that remain. |
 | Memory safety in parsing and chunking | Partial | The engine is JavaScript, and its parsers are fuzzed: the fast tier runs the harness, and `pnpm fuzz` runs 100,000 iterations. The C code it inherits, `sodium-native` and `udx-native`, is not fuzzed by this project. |
 | Resource exhaustion from a declared size | Covered | Frames are capped at 1 MiB before buffering, and handshake messages are capped too. Files are capped at 8 GiB by default, and the cap applies to streams. Backpressure runs in both directions, the stall timers run, and the set of seen `sid`s is bounded. The free-space check is advisory where `statfs` is missing. Pinned by `hardening.test.js`. |
 | Vulnerable dependencies | Partial | Every dependency is pinned exactly, and CI installs with `--frozen-lockfile`. Advisories fail CI: `pnpm audit` at moderate, and OSV-Scanner at any severity. [`DEPENDENCY-POLICY.md`](DEPENDENCY-POLICY.md) says what to do when either fails (Q-08, `609f814`). The limit: the scans run on pushes and pull requests only, so an advisory published against an unchanged lockfile is seen at the next push. |
@@ -217,6 +217,8 @@ Ordered by how expensive each gets to fix later.
   `safeOutputName` still keeps the write inside the output directory.
 - [ ] **Q-04** per-source and per-key throttling, after W14.
 - [ ] **Q-09** length padding (a protocol change, only if file-size confidentiality becomes a goal) and re-announce back-off (after W14).
-- [ ] **Q-07** Windows as a required CI leg, Stage 3.
+- [x] **Q-07** Windows as a required CI leg (2026-12-23).
+- [ ] **The Windows race in opening a partial** (THREAT-MODEL §10). Windows
+  is supported with it known; it still needs a fix.
 - [ ] **Fuzzing the native layer** (`sodium-native`, `udx-native`). It is
   upstream's code, and probably upstream's job. Ask before assuming.

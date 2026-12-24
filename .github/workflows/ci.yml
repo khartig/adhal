@@ -31,21 +31,16 @@
 #                                while, promote 26.04 to the required leg
 #                                and delete this one.
 #
-#   windows-latest               ADVISORY, via continue-on-error. Windows
-#                                is the third platform, not the first, and
-#                                real failures are expected there right
-#                                now -- `fs.rename`/`link` semantics over
-#                                an open file, `:` being illegal in a name,
-#                                MAX_PATH, and native prebuilds for the
-#                                Holepunch stack. Making it required today
-#                                would mean either a permanently red board
-#                                or a rushed fix on the platform we have
-#                                the least evidence about. It runs so the
-#                                gap is measured instead of guessed, and it
-#                                becomes required when Stage 3 reaches it.
+#   windows-latest               REQUIRED since 2026-12-23, when the suite
+#                                had passed here on several runs in a
+#                                row and on a real laptop
+#                                (docs/trials/20261223). Advisory until
+#                                then, so that the gap was measured
+#                                instead of guessed. What is still open
+#                                on Windows is in docs/THREAT-MODEL.md
+#                                section 10.
 #
-#                                Signals are no longer on that list.
-#                                Console Ctrl+C arrives as SIGINT on
+#                                Signals: console Ctrl+C arrives as SIGINT on
 #                                Windows and always did; SIGBREAK is
 #                                handled now; SIGTERM cannot fire there
 #                                and is inert rather than broken. The one
@@ -106,8 +101,7 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Windows and the next Ubuntu image are allowed to fail; the two
-    # primary platforms are not.
+    # Only the next Ubuntu image is allowed to fail.
     continue-on-error: ${{ matrix.advisory }}
     strategy:
       # Do not let one OS failing hide the result on the others -- the
@@ -120,7 +114,7 @@ jobs:
           - os: macos-latest
             advisory: false
           - os: windows-latest
-            advisory: true
+            advisory: false
           - os: ubuntu-26.04
             advisory: true
     steps:

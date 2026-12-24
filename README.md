@@ -73,9 +73,11 @@ What to know before using it:
   on, the default, a waiting drop and its address are also visible to
   everyone on the local network (`--no-lan` stops that). Both CLIs say
   so when they start.
-- **Windows is not supported for security purposes** until it is a
-  required CI leg. Some of the filesystem defenses fall back to weaker,
-  racy checks there (Q-07).
+- **Windows is supported from the release after 0.2.0**, on x64, with one
+  known gap: someone who can already write to the folder you receive
+  into, and can create symlinks, may be able to make a receive create an
+  empty file somewhere else ([`THREAT-MODEL.md`](docs/THREAT-MODEL.md)
+  §10).
 
 New in 0.2.0: LAN discovery, which finds the peer on the local network
 with no DHT needed, so two machines can drop a file with no internet. It
@@ -122,7 +124,7 @@ comfortably usable", not "proven ≥ 75%"
 
 ## Quickstart
 
-To use Adhal, install the CLI (Node.js ≥ 24, macOS or Linux):
+To use Adhal, install the CLI (Node.js ≥ 24, on macOS, Linux, or, after 0.2.0, Windows):
 
 ```bash
 npm install --global @ad-hal/cli

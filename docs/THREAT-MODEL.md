@@ -726,16 +726,18 @@ with the LAN path.
 As of W16. Each one names the work item that would close it, or says why
 it stays open.
 
-- **Windows is not supported for security purposes** (Q-07, until Stage
-  3). It has no `O_NOFOLLOW`, and its `O_EXCL` follows a dangling
-  symlink. Checks before and after each open of a partial refuse a
-  planted link before a byte is written, but one race is left: a link
-  swapped in during a fresh open can still create an empty file where it
-  points. Exploiting it takes write access to the output directory and
+- **On Windows, one race in opening a partial is still to be fixed.**
+  Windows has been supported since 2026-12-23 with this gap known and
+  accepted, not closed. It has no `O_NOFOLLOW`, and its `O_EXCL` follows
+  a dangling symlink. Checks before and after each open of a partial
+  refuse a planted link before a byte is written, but a link swapped in
+  during a fresh open can still create an empty file where it points.
+  Exploiting it takes write access to the output directory and
   the right to create symlinks, which Windows reserves for elevated
-  shells and Developer Mode. On a real Windows machine, only a Ctrl-C while
-  waiting for a peer has been tried (it exits with 130, by hand), and CI
-  runs Windows advisory-only.
+  shells and Developer Mode. No work item has a fix for it yet.
+- **Canceling is little tested on real Windows.** On a laptop, only a
+  Ctrl-C while waiting for a peer has been tried (it exits with 130, by
+  hand). CI cannot send a real Ctrl-C there, and skips those tests.
 - **No independent review** of the cryptographic composition (Q-05). It
   comes after the wire format is frozen (W17), against the claims in
   [`PROTOCOL.md`](PROTOCOL.md) §12. The review that produced W15 was
