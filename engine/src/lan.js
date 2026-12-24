@@ -80,9 +80,15 @@ const MAX_LAN_INBOUND = 32
 // start. Windows shows a product's name for it, so a word anywhere in the
 // name counts there: "Avast SecureLine VPN WireGuard" is one seen on a
 // laptop (docs/trials/20261223). The other words are products' own names,
-// not seen on a machine here. A tunnel named otherwise is still used, and
-// on Windows a person can rename one.
+// not seen on a machine here. A tunnel named otherwise is caught by having
+// no MAC address (NO_MAC), if it has none.
 const TUNNEL_NAME = /^(utun|tun|tap|wg|ppp|ipsec|gif|stf|zt|tailscale)|vpn|wireguard|wintun|nordlynx|zerotier|cloudflarewarp/i
+
+// What os.networkInterfaces() reports for an interface with no hardware
+// address. Wi-Fi and Ethernet have one; a tunnel that carries IP packets
+// has none, whatever it is called (Avast's VPN on Windows, measured). A
+// TAP-style tunnel does have one, which is why the names are checked too.
+const NO_MAC = '00:00:00:00:00:00'
 
 /**
  * tag = BLAKE2b-256(lv_cat("adhal-lan-v1:tag", nameplate))
@@ -213,7 +219,7 @@ function isLanAddress (address) {
 /**
  * The interfaces LAN discovery uses by default: IPv4 (v1 is IPv4 only),
  * up, not loopback, with a private or link-local address, and not a
- * tunnel (TUNNEL_NAME). A test passes its own list, loopback included.
+ * tunnel, by name (TUNNEL_NAME) or for want of a MAC address (NO_MAC). A test passes its own list, loopback included.
  * @param {ReturnType<typeof os.networkInterfaces>} [all]
  * @returns {LanInterface[]}
  */
@@ -225,7 +231,7 @@ function lanInterfaces (all = os.networkInterfaces()) {
     for (const a of addrs) {
       // Node 18.0-18.3 reported family as a number; accept both.
       const v4 = a.family === 'IPv4' || /** @type {any} */ (a.family) === 4
-      if (!v4 || a.internal || !isLanAddress(a.address)) continue
+      if (!v4 || a.internal || a.mac === NO_MAC || !isLanAddress(a.address)) continue
       out.push({ name, address: a.address, netmask: a.netmask })
     }
   }

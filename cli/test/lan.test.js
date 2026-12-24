@@ -154,6 +154,13 @@ test('the default interfaces on Windows: a VPN is skipped by the product name it
   for (const name of ['Wi-Fi', 'Wi-Fi 2', 'Ethernet', 'Ethernet 3', 'Local Area Connection']) assert.equal(used(name), true, name)
 })
 
+test('the default interfaces: one with no MAC address is a tunnel, whatever its name', () => {
+  /** @param {string} mac */
+  const used = (mac) => lanInterfaces(/** @type {any} */ ({ 'Office Network': [{ family: 'IPv4', address: '10.1.2.3', netmask: '255.255.255.0', internal: false, mac }] })).length === 1
+  assert.equal(used('00:00:00:00:00:00'), false)
+  assert.equal(used('02:00:5e:10:00:01'), true)
+})
+
 test('gate 3: the sender dials a beacon only as beaconEndpoint says: our tag, an ANNOUNCE, a source on our subnet, and only its port', () => {
   const tag = lanTag('acid-acorn')
   const en0 = { name: 'en0', address: '192.168.1.53', netmask: '255.255.255.0' }

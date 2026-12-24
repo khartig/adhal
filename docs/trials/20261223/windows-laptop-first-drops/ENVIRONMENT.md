@@ -58,7 +58,7 @@ One Ctrl-C in an ordinary PowerShell window, while `swarm-receive.js` waited for
 
 `os.networkInterfaces()` with no VPN connected: `Wi-Fi` (IPv6, IPv4) and `Loopback Pseudo-Interface 1` (both internal). With Avast's VPN connected, the same two and `Avast SecureLine VPN WireGuard` (IPv6, IPv4).
 
-The engine these drops ran did not recognize that name as a tunnel: it knew only macOS and Linux names. It would have used the interface for LAN discovery if its IPv4 address is a private one, which was not recorded. No drop was run with the VPN connected. The name is recognized since.
+The engine these drops ran did not recognize that name as a tunnel: it knew only macOS and Linux names. It would have used the interface for LAN discovery if its IPv4 address is a private one, which was not recorded. No drop was run with the VPN connected. The name is recognized since. Its MAC address is all zeros, as loopback's is, and the Wi-Fi's is not; that is now checked too.
 
 ## Open
 

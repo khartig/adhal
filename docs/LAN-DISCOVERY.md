@@ -514,8 +514,10 @@ off, no DHCP server.
   product's name instead of a driver's, so since 2026-12-23 a name with
   `vpn`, `wireguard`, `wintun`, `nordlynx`, `zerotier`, or
   `cloudflarewarp` anywhere in it is skipped too. Only "Avast SecureLine
-  VPN WireGuard" was seen on a machine. A name is a heuristic: a tunnel
-  named otherwise is still used.
+  VPN WireGuard" was seen on a machine. A name is a heuristic, so an
+  interface with no MAC address is skipped as well, whatever its name:
+  that VPN has none, and the same laptop's Wi-Fi has one. A tunnel with
+  a MAC address and an unfamiliar name is still used.
 - **Multicast on a real interface of this Mac.** On 2026-12-08 a
   datagram sent to the group out of `en0` did not loop back to a socket
   in the same process, while one out of loopback did. It may be macOS's
