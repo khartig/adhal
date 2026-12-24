@@ -8,9 +8,13 @@ test files, not a machine or files you would mind exposing.
 What is known so far comes from the CI Windows runner, a GitHub-hosted
 `windows-latest` image, x64: the full suite passes there, with 7 tests
 skipped for reasons the runner cannot provide (listed under step 6).
-Nothing has been run on a Windows laptop yet. Where this guide says what
-to expect, it is what the runner did, and the laptop may differ. Record
-what it actually does (step 8).
+One laptop (Windows 11 25H2, x64) has also been set up with these steps,
+with Node.js from fnm (step 3). It has run the full suite and dropped a
+file each way with a Mac on the same network
+([the record](trials/20261223/windows-laptop-first-drops/ENVIRONMENT.md)).
+Where this guide says what to expect,
+it is what the runner did unless it says otherwise. Record what your
+machine actually does (step 8).
 
 ## 1. Find out what the machine is
 
@@ -26,6 +30,11 @@ $env:PROCESSOR_ARCHITECTURE
 on (`sodium-native`, `udx-native`) ship prebuilt binaries for both, so no
 C++ compiler is needed. Only x64 has been run (the CI runner); ARM64 is
 untested.
+
+Use the ordinary Windows PowerShell or Terminal for every step, not
+PowerShell ISE. ISE reports anything a program writes to stderr as a
+`NativeCommandError`, even when the program worked, and it loads a
+different profile file.
 
 ## 2. Install Git
 
@@ -62,13 +71,47 @@ If it prints another major version, an older Node.js is ahead of it on
 the PATH. Uninstall that one (Settings > Apps) rather than working around
 it.
 
+### Or install it with fnm
+
+[fnm](https://github.com/Schniz/fnm) installs Node.js under your user
+folder and can switch versions. The flags answer winget's terms prompt,
+which otherwise waits for a `Y`:
+
+```powershell
+winget install --id Schniz.fnm -e --source winget --accept-source-agreements --accept-package-agreements
+```
+
+fnm needs one line in your PowerShell profile, and Windows has to allow
+the profile to run. In a new window:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force }
+Add-Content $PROFILE 'fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression'
+```
+
+`Add-Content` appends, so running it twice leaves two lines. To correct a
+mistake, edit the file with `notepad $PROFILE`. Then, in another new
+window:
+
+```powershell
+fnm install 24
+fnm default 24
+fnm use 24
+node -v    # expect v24.something
+```
+
+If `fnm use` says it cannot find the necessary environment variables, the
+profile line did not load: check `Get-Content $PROFILE`.
+
 ## 4. Get pnpm through Corepack
 
 The repository pins pnpm 12.11.2 (`packageManager` in `package.json`).
 With Corepack enabled, the `pnpm` command runs exactly that version.
 
 In a PowerShell window opened with **Run as administrator** (Corepack
-writes into the Node.js install directory):
+writes into the Node.js install directory; with fnm that is in your user
+folder, so an ordinary window should do):
 
 ```powershell
 corepack enable
@@ -79,6 +122,9 @@ Then, in an ordinary window:
 ```powershell
 pnpm -v    # expect 12.11.2, once inside the repository (step 5)
 ```
+
+Outside the repository there is no pin to follow, so Corepack offers to
+download the latest pnpm instead. Answer `n`.
 
 If Corepack fails with a `Cannot find matching keyid` error, its bundled
 signing keys are out of date. Install pnpm directly instead:
@@ -113,17 +159,19 @@ repository turns on pnpm's built-in shell (`shellEmulator` in
 **Windows Firewall.** The LAN tests open a UDP socket on the local
 network. The first time that happens, Windows may show a "Windows
 Defender Firewall has blocked some features of this app" prompt for
-Node.js. Allow it on private networks. If the prompt is dismissed, LAN
-discovery stays blocked until Node.js is allowed in Windows Security >
-Firewall & network protection > Allow an app through firewall. The tests
-on loopback do not need it; the two-machine drops in step 7 do.
+Node.js. If it does, allow it on private networks. On the one laptop
+tried so far no prompt appeared, and drops paired over the LAN in both
+directions with the firewall on and no rule found for Node.js; why
+nothing blocked the receiving side is not known. If a drop does not pair
+over the LAN on yours, allow Node.js in Windows Security > Firewall &
+network protection > Allow an app through firewall, and try again.
 
 What the CI runner reports, for comparison: the CLI package passes with 7
 skipped, and the conformance package passes all 93. The 7 skips are:
 
 - three Ctrl-C tests: they need the test's child process alone in its
-  console, and on the runner it is not. In an ordinary PowerShell window
-  this may come out differently, and if those three run, that is a
+  console, and on the runner it is not. Nor was it on the laptop, with
+  the output piped to a file. If those three run on yours, that is a
   result worth recording;
 - two tests that count open file descriptors, which Windows gives no
   way to list;
@@ -131,6 +179,11 @@ skipped, and the conformance package passes all 93. The 7 skips are:
 - one race test that pins `O_NOFOLLOW`, which Windows does not have. The
   check that stands in for it there is covered by another test that does
   run.
+
+A machine that does not let you create symlinks skips 6 more, each saying
+so. Windows refuses symlinks to an ordinary user unless Developer Mode is
+on, and the laptop refused them. Turning on Developer Mode should let
+these tests run.
 
 Any failure is worth recording in full (step 8): no test is known to fail
 on Windows.
@@ -151,8 +204,10 @@ node cli\src\swarm-send.js - .\some-file.pdf
 
 The receiver shows the offer and asks before writing anything. Both
 sides print a `sha256:` line; they should match. Ctrl-C on either side
-cancels. On the same network, the drop should pair over the LAN, which
-needs the firewall allowance from step 6.
+cancels. On the same network, the drop should pair over the LAN: the
+line `connected to ...` on the sender and `connection from ...` on the
+receiver then ends with `over the local network`. If it does not, see the
+firewall note in step 6.
 
 ## 8. What to record
 
