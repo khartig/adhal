@@ -75,8 +75,8 @@ What to know before using it:
   so when they start.
 - **Windows is supported from the release after 0.2.0**, on x64, with one
   known gap: someone who can already write to the folder you receive
-  into, and can create symlinks, may be able to make a receive create an
-  empty file somewhere else ([`THREAT-MODEL.md`](docs/THREAT-MODEL.md)
+  into may be able to make a receive create an empty file somewhere
+  else ([`THREAT-MODEL.md`](docs/THREAT-MODEL.md)
   §10).
 
 New in 0.2.0: LAN discovery, which finds the peer on the local network

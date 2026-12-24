@@ -64,8 +64,8 @@ so check it. What each exit status and event means is in
   ([`LAN-DISCOVERY.md`](https://github.com/khartig/adhal/blob/main/docs/LAN-DISCOVERY.md),
   and the threat model's §9).
 - **Windows has one known gap.** Someone who can already write to the
-  folder you receive into, and can create symlinks, may be able to make a
-  receive create an empty file somewhere else
+  folder you receive into may be able to make a receive create an empty
+  file somewhere else
   ([`THREAT-MODEL.md`](https://github.com/khartig/adhal/blob/main/docs/THREAT-MODEL.md) §10).
 - **A relay sees both IP addresses.** `--relay=<key>` connects through a
   relay you name, only when a direct connection fails. The relay's

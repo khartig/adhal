@@ -60,6 +60,18 @@ One Ctrl-C in an ordinary PowerShell window, while `swarm-receive.js` waited for
 
 The engine these drops ran did not recognize that name as a tunnel: it knew only macOS and Linux names. It would have used the interface for LAN discovery if its IPv4 address is a private one, which was not recorded. No drop was run with the VPN connected. The name is recognized since. Its MAC address is all zeros, as loopback's is, and the Wi-Fi's is not; that is now checked too.
 
+## Links at a name about to be created
+
+Measured on 2026-12-24 with a throwaway script, not in the repository, in a temporary folder: a link to a file that does not exist was put at a name, then a file was created there three ways. Node.js v24.24.0, libuv 1.52.1.
+
+| Link at the name | Open with `wx` | Hard link | Rename |
+| --- | --- | --- | --- |
+| Junction | followed: the file was created where it points | `EEXIST` | `EPERM` |
+| File symlink | followed, the same | `EEXIST` | succeeded, replacing the link |
+| Directory symlink | followed, the same | `EEXIST` | `EPERM` |
+
+The symlink rows are from an elevated PowerShell window; an ordinary one refused to make them (`EPERM`). The junction row was the same in both, so following a link this way needs no elevation. Neither the hard link nor the rename created anything outside the folder.
+
 ## Open
 
 - A drop with a VPN connected on the Windows side.
