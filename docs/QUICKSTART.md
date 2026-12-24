@@ -83,6 +83,15 @@ Choose the folder the file should land in, and run:
 ad-hal-receive --new ~/Downloads
 ```
 
+On Windows, in PowerShell:
+
+```powershell
+ad-hal-receive --new $HOME\Downloads
+```
+
+Up to 0.2.1, don't use `~` there: PowerShell can pass it on as it is, and
+the file would land in a new folder named `~`. After 0.2.1, `~` works too.
+
 `--new` creates a fresh code. It is needed whenever you name a folder,
 because a single word after `ad-hal-receive` on its own is read as a code
 someone gave you, not a folder. With no folder, `ad-hal-receive` alone
@@ -172,9 +181,21 @@ In this case stdin carries the folder, so it cannot also carry the code,
 and the code goes on the command line. `--code-on-argv` says you accept
 that the code will be in your shell history and visible to other users of
 the machine while the drop runs. The receiver gets `photos.tar`, which
-`tar xf photos.tar` unpacks. Expect a warning when accepting it: an
-archive is flagged because it can hold anything. A stream's size is not
-known in advance, so its SHA-256 is checked when it ends.
+`tar xf photos.tar` unpacks.
+
+On Windows, pack the folder into a file and send that instead. PowerShell
+can treat what goes through `|` as text, which damages an archive, and the
+SHA-256 would not show it, because the damage comes before the sender
+hashes the file:
+
+```powershell
+tar -cf photos.tar photos
+ad-hal-send - photos.tar
+```
+
+Either way, expect a warning when accepting it: an archive is flagged
+because it can hold anything. A stream's size is not known in advance, so
+its SHA-256 is checked when it ends.
 
 ## When something goes wrong
 
@@ -185,6 +206,13 @@ the receiver longer, or wait indefinitely with `0`:
 
 ```bash
 ADHAL_JOIN_TIMEOUT=0 ad-hal-receive --new ~/Downloads
+```
+
+In PowerShell, set it first. It then lasts until you close the window:
+
+```powershell
+$env:ADHAL_JOIN_TIMEOUT = 0
+ad-hal-receive --new $HOME\Downloads
 ```
 
 **It says the hole punch failed, or that both NATs are randomized.** The

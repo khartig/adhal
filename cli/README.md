@@ -31,6 +31,9 @@ ad-hal-receive --new ~/Downloads
 ad-hal-send - ./report.pdf
 ```
 
+In PowerShell on Windows, `~/Downloads` works after 0.2.1. Up to 0.2.1,
+write `$HOME\Downloads`, or the file lands in a new folder named `~`.
+
 The receiver is shown the file's name, size, and SHA-256, and is asked
 before anything is written. `--help` on either command lists every flag.
 `ad-hal-code` prints a fresh drop code and its QR symbol.
@@ -43,8 +46,12 @@ tar c ./project | ad-hal-send <code> - --name=project.tar --code-on-argv
 set -o pipefail; ad-hal-receive --stdout --yes | tar x
 
 # one JSON event per line, for a program to read
-ad-hal-receive --json --yes ~/Downloads
+ad-hal-receive --json --yes --new ~/Downloads
 ```
+
+These are for a macOS or Linux shell. In PowerShell, don't pipe a file
+into `ad-hal-send` or out of `ad-hal-receive`: it can treat the bytes as
+text and damage them. Send a file by its path, and receive into a folder.
 
 With `--stdout`, the bytes are verified only if `ad-hal-receive` exits 0,
 so check it. What each exit status and event means is in

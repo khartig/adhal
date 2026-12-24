@@ -86,9 +86,10 @@ u.windowsFirewallNote = (lan) => note(lan, 'win32')
  * Spawns a CLI with --json and resolves each event as it comes.
  * @param {string} script @param {string[]} args @param {NodeJS.ProcessEnv} env @param {string} [stdin]
  * @param {string[]} [preload] node arguments before the script, such as --require
+ * @param {string} [cwd]
  */
-function cli (script, args, env, stdin, preload = []) {
-  const child = spawn(process.execPath, [...preload, script, '--json', ...args], { env })
+function cli (script, args, env, stdin, preload = [], cwd = undefined) {
+  const child = spawn(process.execPath, [...preload, script, '--json', ...args], { env, cwd })
   /** @type {any[]} */
   const events = []
   /** @type {Array<(e: any) => boolean>} */
@@ -168,6 +169,28 @@ test('a drop through the CLIs with no DHT pairs over the LAN and says so', slow,
   assert.equal(done.connection.lan, true)
   assert.equal(done.connection.remoteKind, 'loopback')
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(out, 'source.bin'))).digest('hex'), sha256)
+})
+
+test('~ in a path is the home folder on Windows, and a plain name elsewhere, through both CLIs', slow, async (t) => {
+  // spawn passes ~ on as PowerShell can: no shell expands it here.
+  const { src, out, sha256 } = await workdir(t)
+  const cwd = path.join(out, '..', 'cwd')
+  const home = path.join(out, '..', 'home')
+  const expected = process.platform === 'win32' ? home : path.join(cwd, '~')
+  await fs.promises.mkdir(cwd)
+  await fs.promises.mkdir(home)
+  await fs.promises.mkdir(expected, { recursive: true })
+  await fs.promises.copyFile(src, path.join(expected, 'source.bin'))
+  const env = { ...process.env, HOME: home, USERPROFILE: home, ADHAL_BOOTSTRAP: NO_DHT, ADHAL_LAN: `loopback:${nextPort++}`, ADHAL_JOIN_TIMEOUT: '20000' }
+  const rx = cli(RECEIVE, ['--yes', '--new', '~/rx'], env, undefined, [], cwd)
+  t.after(() => rx.child.kill())
+  const { code } = await rx.waitFor((e) => e.event === 'code')
+  const tx = cli(SEND, ['-', '~/source.bin'], env, `${code}\n`, [], cwd)
+  t.after(() => tx.child.kill())
+  assert.deepEqual(await Promise.all([rx.exited, tx.exited]), [0, 0], JSON.stringify([rx.events.at(-1), tx.events.at(-1)]))
+  const received = fs.readFileSync(path.join(expected, 'rx', 'source.bin'))
+  assert.equal(crypto.createHash('sha256').update(received).digest('hex'), sha256)
+  assert.deepEqual(fs.readdirSync(cwd), process.platform === 'win32' ? [] : ['~'], 'no folder named ~ on Windows')
 })
 
 /**

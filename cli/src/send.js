@@ -22,6 +22,7 @@ const { sendFile, sendStream, connectStream, resolveCode } = require('@ad-hal/en
 const { createProgressReporter } = require('./progress')
 const { installCancelHandler } = require('./signals')
 const { describeError } = require('./report')
+const { expandHome } = require('./home-path')
 const { readCode } = require('./read-code')
 const { usage } = require('./usage')
 
@@ -67,7 +68,7 @@ async function main () {
       const options = { sendKey, receiveKey, pending, signal: cancel.signal, onProgress: progress.onProgress }
       const result = streaming
         ? await sendStream(socket, process.stdin, { ...options, name: 'stdin', caps })
-        : await sendFile(socket, filePathArg, { ...options, caps })
+        : await sendFile(socket, expandHome(filePathArg), { ...options, caps })
       progress.close()
       console.log(`[send] done: ${result.name}`)
       console.log(`[send] sha256: ${result.sha256}`)

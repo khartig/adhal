@@ -30,6 +30,7 @@ const { installCancelHandler } = require('./signals')
 const { describeError } = require('./report')
 const { createConsent } = require('./consent')
 const { ensureOutputDir } = require('./output-dir')
+const { expandHome } = require('./home-path')
 const { usage } = require('./usage')
 
 async function main () {
@@ -47,7 +48,7 @@ async function main () {
     return
   }
 
-  const outputDir = outputDirArg ? path.resolve(outputDirArg) : process.cwd()
+  const outputDir = outputDirArg ? path.resolve(expandHome(outputDirArg)) : process.cwd()
   await ensureOutputDir(outputDir)
 
   const { code, nameplate, secret } = resolveCode(generateCode())

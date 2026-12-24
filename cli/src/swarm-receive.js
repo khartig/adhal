@@ -38,6 +38,7 @@ const { describeError, relayCutNote, isCancellation } = require('./report')
 const { parseBootstrap, lanOption } = require('./env')
 const { createConsent, riskWarning } = require('./consent')
 const { ensureOutputDir } = require('./output-dir')
+const { expandHome } = require('./home-path')
 const { createContentionMonitor } = require('./contention')
 const { createEventStream, peerId, connectionField, version } = require('./events')
 const { usage, notAnonymous, windowsFirewallNote, lanUnavailableNote, lanDialsCappedNote, PAIRED_ON_LAN, DOUBLE_RANDOMIZED_NAT, DOUBLE_RANDOMIZED_NAT_RELAYING, HOLEPUNCH_FAILED, HOLEPUNCH_FAILED_RELAYING, RELAYED, PEER_RELAY_REFUSED, relayCapReachedNote } = require('./usage')
@@ -239,7 +240,7 @@ async function main () {
     return
   }
 
-  const outputDir = parsed.toStdout ? null : parsed.outputDirArg ? path.resolve(parsed.outputDirArg) : process.cwd()
+  const outputDir = parsed.toStdout ? null : parsed.outputDirArg ? path.resolve(expandHome(parsed.outputDirArg)) : process.cwd()
   if (outputDir) await ensureOutputDir(outputDir)
   // A reader that goes away mid-file is reported through the transfer
   // (ERR_OUTPUT_CLOSED); one that goes away after it must not be an

@@ -26,6 +26,7 @@ const { createSwarm, destroySwarm, onPeerRelayRefused, onRelayCapReached, isRela
 const { createProgressReporter } = require('./progress')
 const { installCancelHandler } = require('./signals')
 const { describeError, relayCutNote, isCancellation } = require('./report')
+const { expandHome } = require('./home-path')
 const { readCode } = require('./read-code')
 const { parseBootstrap, lanOption } = require('./env')
 const { createEventStream, peerId, connectionField, version } = require('./events')
@@ -332,7 +333,7 @@ async function main () {
       // caps here too: with "resume" negotiated the receiver may already
       // hold a prefix from an interrupted drop, and the file is sent from
       // there.
-      : await sendFile(socket, filePathArg, { ...options, caps })
+      : await sendFile(socket, expandHome(filePathArg), { ...options, caps })
     progress.close()
     // Our own file's name, not a peer-supplied one -- but printed
     // through the same sanitizer anyway, so there is one rule for names
