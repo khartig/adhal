@@ -33,9 +33,11 @@ const path = require('node:path')
 const REPO = path.resolve(__dirname, '..')
 
 /**
- * @param {{ packages?: string[] }} [o] the workspace packages to copy
+ * @param {{ packages?: string[] }} [o] the top-level directories to copy.
+ *   tools/ is not a package, but cli/test/cli-trials.test.js loads
+ *   tools/cli-trials.js, so the CLI's suite cannot pass without it.
  */
-function makeSandbox ({ packages = ['engine', 'cli', 'conformance'] } = {}) {
+function makeSandbox ({ packages = ['engine', 'cli', 'conformance', 'tools'] } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'adhal-sandbox-'))
   const repo = fs.realpathSync(REPO)
   /** @type {string[]} links made in the copy */
