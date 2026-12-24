@@ -75,7 +75,14 @@ const MAX_LAN_INBOUND = 32
 // beaconing there would show the drop to whoever is on that network. Left
 // open in LAN-DISCOVERY.md section 8, and settled conservatively here: they
 // are skipped, until a trial shows a reason not to.
-const TUNNEL_NAME = /^(utun|tun|tap|wg|ppp|ipsec|gif|stf|zt|tailscale)/i
+//
+// macOS and Linux name an interface by its driver, so those match at the
+// start. Windows shows a product's name for it, so a word anywhere in the
+// name counts there: "Avast SecureLine VPN WireGuard" is one seen on a
+// laptop (docs/trials/20261223). The other words are products' own names,
+// not seen on a machine here. A tunnel named otherwise is still used, and
+// on Windows a person can rename one.
+const TUNNEL_NAME = /^(utun|tun|tap|wg|ppp|ipsec|gif|stf|zt|tailscale)|vpn|wireguard|wintun|nordlynx|zerotier|cloudflarewarp/i
 
 /**
  * tag = BLAKE2b-256(lv_cat("adhal-lan-v1:tag", nameplate))

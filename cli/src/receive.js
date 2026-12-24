@@ -122,7 +122,7 @@ async function main () {
   // receiver and the test runner alive indefinitely.
   cancel.signal.addEventListener('abort', () => {
     if (!server.listening) return
-    console.error('[receive] cancelled before a sender connected')
+    console.error('[receive] canceled before a sender connected')
     server.close()
     cancel.dispose()
   }, { once: true })

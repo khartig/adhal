@@ -79,12 +79,15 @@ function installCancelHandler ({ label, log = console.log, proc = process }) {
         return
       }
       cancelled = true
-      log(`[${label}] cancelled (${name}): telling the peer and shutting down; press ${KEYSTROKES[name] ?? name} again to exit immediately`)
+      // One press is enough, and the line has to read that way: "press
+      // Ctrl-C again to exit" was taken as an instruction. Nor does it say
+      // the peer is being told, since there may be no peer yet.
+      log(`[${label}] canceled (${name}), shutting down. If it does not exit on its own, press ${KEYSTROKES[name] ?? name} again to exit immediately`)
       // Set here rather than in the catch block so the code is right even
       // if teardown itself throws. A `reason` that is a plain string is
       // what the engine puts in the CANCEL frame for the peer to print.
       proc.exitCode = code
-      controller.abort('cancelled at the keyboard')
+      controller.abort('canceled at the keyboard')
     }
     proc.on(name, handler)
     installed.push([name, handler])

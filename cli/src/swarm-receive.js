@@ -532,7 +532,8 @@ async function main () {
     progress.close()
     const stats = connection ? connectionStats(connection) : null
     const cutNote = relayCutNote(err, { relayed: Boolean(stats && stats.relayed), role: 'receiver', stream: parsed.toStdout })
-    const message = cutNote ? `${describeError(err)} ${cutNote}` : describeError(err)
+    const described = describeError(err, { paired: connection !== null })
+    const message = cutNote ? `${described} ${cutNote}` : described
     const alsoSocket = socketError && !isCancellation(err) ? socketError.message : null
     if (events) {
       events.failed(err, message, { ...(alsoSocket ? { socketError: alsoSocket } : {}), ...connectionField(connection) })

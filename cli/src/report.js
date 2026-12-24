@@ -11,7 +11,7 @@
 //
 // The distinction each line is protecting: before the failure-reporting
 // work, every one of these arrived as `error: <something>` and several
-// arrived as nothing at all. "The peer cancelled", "the bytes are wrong",
+// arrived as nothing at all. "The peer canceled", "the bytes are wrong",
 // and "the punch died" are three different situations with three
 // different responses, and telling them apart is the whole point.
 //
@@ -64,9 +64,12 @@ function partialNote (err) {
  * a rule that every branch must remember is not (Q-11).
  *
  * @param {any} err
+ * @param {{ paired?: boolean }} [o] whether a peer had proved the code; only
+ *   a local cancel reads differently without one, as there is no one to tell
  * @returns {string}
  */
-function describeError (err) {
+function describeError (err, { paired = true } = {}) {
+  if (!paired && err && err.code === 'ABORT_ERR') return 'canceled while looking for a peer. Nothing was transferred.'
   return displayText(describeUnescaped(err))
 }
 
@@ -79,15 +82,15 @@ function describeUnescaped (err) {
 
   switch (code) {
     case 'ABORT_ERR':
-      return `cancelled${typeof err.bytes === 'number' ? ` after ${err.bytes} bytes` : ''}. The peer was told, so it will report a deliberate cancel rather than a dropped connection.`
+      return `canceled${typeof err.bytes === 'number' ? ` after ${err.bytes} bytes` : ''}. The peer was told, so it will report a deliberate cancel rather than a dropped connection.`
 
     case 'ERR_CANCELLED_PEER':
       // Verbatim, but the engine has already capped it at 256 bytes and
       // stripped control characters -- it is a string chosen by the other
       // end and it is about to be printed into a terminal.
       return err.peerReason
-        ? `the peer cancelled the transfer: ${err.peerReason}`
-        : 'the peer cancelled the transfer.'
+        ? `the peer canceled the transfer: ${err.peerReason}`
+        : 'the peer canceled the transfer.'
 
     case 'ERR_HASH_MISMATCH':
       if (err.reportedBy === 'receiver') {

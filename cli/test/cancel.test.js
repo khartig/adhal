@@ -36,6 +36,7 @@ const {
   generateCode,
   TYPE_MANIFEST
 } = require('@ad-hal/engine')
+const { describeError } = require('../src/report')
 const { slow } = require('../test-helpers/tiers')
 const { interrupt } = require('../test-helpers/interrupt')
 const { duplexPair } = require('../test-helpers/duplex-pair')
@@ -188,7 +189,7 @@ test('a cancel that lands while the file is being hashed stops the send before t
   assert.equal(bytesSeen, 0, 'not even the manifest goes out')
 })
 
-test('a cancel with no reason tells the peer "cancelled by sender", and keeps the signal\'s reason as the cause', async (t) => {
+test('a cancel with no reason tells the peer "canceled by sender", and keeps the signal\'s reason as the cause', async (t) => {
   // abort() with no argument is how most library callers cancel, and its
   // reason is a DOMException, not a sentence: the peer gets the default
   // wording rather than an empty reason. Locally, `.cause` is the signal's
@@ -209,10 +210,10 @@ test('a cancel with no reason tells the peer "cancelled by sender", and keeps th
   assert.equal(sent.error.cause, controller.signal.reason)
   assert.equal(received.ok, false)
   assert.equal(received.error.code, 'ERR_CANCELLED_PEER')
-  assert.equal(received.error.peerReason, 'cancelled by sender')
+  assert.equal(received.error.peerReason, 'canceled by sender')
 })
 
-test('a receiver canceled with no reason tells the sender "cancelled by receiver", and keeps the signal\'s reason as the cause', async (t) => {
+test('a receiver canceled with no reason tells the sender "canceled by receiver", and keeps the signal\'s reason as the cause', async (t) => {
   // The receiving side of the test above, for the same reason: abort()
   // with no argument gives a DOMException, which is no sentence to send,
   // so the sender hears the default wording, and the receiver's own
@@ -232,7 +233,7 @@ test('a receiver canceled with no reason tells the sender "cancelled by receiver
   assert.equal(received.error.cause, controller.signal.reason)
   assert.equal(sent.ok, false)
   assert.equal(sent.error.code, 'ERR_CANCELLED_PEER')
-  assert.equal(sent.error.peerReason, 'cancelled by receiver')
+  assert.equal(sent.error.peerReason, 'canceled by receiver')
 })
 
 test('a receive given an already-aborted signal reports that no bytes moved', async (t) => {
@@ -529,13 +530,23 @@ test('Ctrl-C while the receiver CLI waits for a peer exits promptly, cleanly, an
 
   // It must say it is canceling, rather than dying silently or, worse,
   // reporting the DHT timeout it never reached.
-  assert.match(out.stdout, /\[swarm-receive\] cancelled \(SIGINT\)/)
+  assert.match(out.stdout, /\[swarm-receive\] canceled \(SIGINT\)/)
+  // No peer had connected, so it must not claim that one was told.
+  assert.match(out.stdout + out.stderr, /canceled while looking for a peer\. Nothing was transferred\./)
+  assert.doesNotMatch(out.stdout + out.stderr, /peer was told|telling the peer/)
   assert.doesNotMatch(out.stdout + out.stderr, /no peer ever connected/, 'this was a cancellation, not a timeout')
 
   // The point of not just calling process.exit(): teardown runs. But it
   // has to run fast, because a Ctrl-C that appears to do nothing is one
   // people follow with kill -9.
   assert.ok(took < 15000, `teardown took ${took}ms, which is long enough to look like a hang`)
+})
+
+test('a cancel says the peer was told only when there was a peer', () => {
+  const err = Object.assign(new Error('transfer canceled locally'), { code: 'ABORT_ERR', bytes: 10 })
+  assert.match(describeError(err), /^canceled after 10 bytes\. The peer was told/)
+  assert.equal(describeError(err, { paired: false }), 'canceled while looking for a peer. Nothing was transferred.')
+  assert.match(describeError({ code: 'ERR_NO_PEER', message: 'x' }, { paired: false }), /x/, 'only a cancel reads differently')
 })
 
 test('an acceptOnce given an already-aborted signal never joins at all', slow, async (t) => {
@@ -696,7 +707,10 @@ test('Ctrl-C while the sender CLI looks for a peer exits promptly, cleanly, and 
   const took = Date.now() - interruptedAt
 
   assert.equal(exitCode, 130, `expected 130, got ${exitCode}\n${out.stdout}\n${out.stderr}`)
-  assert.match(out.stdout, /\[swarm-send\] cancelled \(SIGINT\)/)
+  assert.match(out.stdout, /\[swarm-send\] canceled \(SIGINT\)/)
+  // No peer had connected, so it must not claim that one was told.
+  assert.match(out.stdout + out.stderr, /canceled while looking for a peer\. Nothing was transferred\./)
+  assert.doesNotMatch(out.stdout + out.stderr, /peer was told|telling the peer/)
   assert.doesNotMatch(out.stdout + out.stderr, /no peer ever connected/, 'this was a cancellation, not a timeout')
   assert.ok(took < 15000, `teardown took ${took}ms, which is long enough to look like a hang`)
 })

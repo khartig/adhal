@@ -52,6 +52,15 @@ With those two rules removed and Avast's firewall still off, the next receive, f
 
 So with Windows Firewall alone, the prompt decides: allowed, receiving works on the LAN; refused, it is blocked there and the drop falls back to the DHT. The likely reason the first drops were not blocked is that Avast's firewall, trusting that network, was filtering in place of Windows Firewall.
 
+## Ctrl-C and interface names
+
+One Ctrl-C in an ordinary PowerShell window, while `swarm-receive.js` waited for a peer, stopped it, and `$LASTEXITCODE` was 130. That is the case the three skipped tests could not check.
+
+`os.networkInterfaces()` with no VPN connected: `Wi-Fi` (IPv6, IPv4) and `Loopback Pseudo-Interface 1` (both internal). With Avast's VPN connected, the same two and `Avast SecureLine VPN WireGuard` (IPv6, IPv4).
+
+The engine these drops ran did not recognize that name as a tunnel: it knew only macOS and Linux names. It would have used the interface for LAN discovery if its IPv4 address is a private one, which was not recorded. No drop was run with the VPN connected. The name is recognized since.
+
 ## Open
 
+- A drop with a VPN connected on the Windows side.
 - The macOS → Windows drop, prompt refused, with no internet. With the LAN blocked and no DHT it should fail; not run.

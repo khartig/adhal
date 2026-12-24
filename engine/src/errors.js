@@ -102,7 +102,7 @@ class TransferError extends Error {
  * @param {any} [cause] the signal's own `reason`, if it had one
  */
 function abortError (bytes, cause) {
-  const err = new TransferError('ABORT_ERR', 'transfer cancelled locally', { bytes })
+  const err = new TransferError('ABORT_ERR', 'transfer canceled locally', { bytes })
   err.name = 'AbortError'
   if (cause !== undefined) err.cause = cause
   return err

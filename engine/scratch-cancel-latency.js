@@ -183,7 +183,7 @@ async function main () {
   fs.writeFileSync(filePath, crypto.randomBytes(fileSize))
 
   console.log(`cancel latency over a real loopback TCP socket`)
-  console.log(`  ${(fileSize / MIB).toFixed(0)} MiB file, cancelling at ${(cancelAt / MIB).toFixed(0)} MiB, ${trials} trials per cell`)
+  console.log(`  ${(fileSize / MIB).toFixed(0)} MiB file, canceling at ${(cancelAt / MIB).toFixed(0)} MiB, ${trials} trials per cell`)
   console.log('')
 
   let hwm = 0

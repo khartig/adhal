@@ -143,6 +143,17 @@ test('the default interfaces: IPv4, private or link-local, not loopback, not a t
   assert.deepEqual(lanInterfaces(all).map((i) => i.name), ['en0', 'en1', 'eth1'])
 })
 
+test('the default interfaces on Windows: a VPN is skipped by the product name it goes by, and ordinary adapters are not', () => {
+  const lan = [{ family: 'IPv4', address: '10.1.2.3', netmask: '255.255.255.0', internal: false }]
+  /** @param {string} name */
+  const used = (name) => lanInterfaces(/** @type {any} */ ({ [name]: lan })).length === 1
+  // The first is a name a laptop reported.
+  for (const name of ['Avast SecureLine VPN WireGuard', 'OpenVPN Wintun', 'WireGuard Tunnel', 'NordLynx', 'ZeroTier One [abc]', 'CloudflareWARP', 'Tailscale']) {
+    assert.equal(used(name), false, name)
+  }
+  for (const name of ['Wi-Fi', 'Wi-Fi 2', 'Ethernet', 'Ethernet 3', 'Local Area Connection']) assert.equal(used(name), true, name)
+})
+
 test('gate 3: the sender dials a beacon only as beaconEndpoint says: our tag, an ANNOUNCE, a source on our subnet, and only its port', () => {
   const tag = lanTag('acid-acorn')
   const en0 = { name: 'en0', address: '192.168.1.53', netmask: '255.255.255.0' }

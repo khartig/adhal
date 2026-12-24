@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       # Node 24, not 22. On 22.x the six stall-timer and size-cap tests in
-      # cli/test/hardening.test.js are reported cancelled -- "Promise
+      # cli/test/hardening.test.js are reported canceled -- "Promise
       # resolution is still pending but the event loop has already
       # resolved" -- on every run, here and locally on 22.23.2. They pass
       # on 24.21.0 on every run. 24 is also the version the protocol was

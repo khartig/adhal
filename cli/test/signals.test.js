@@ -81,7 +81,7 @@ for (const name of NAMES) {
     assert.equal(proc.exitCode, code)
     assert.deepEqual(proc.exitCalls, [], 'the first signal must not call exit()')
     assert.equal(lines.length, 1)
-    assert.match(lines[0], new RegExp(`\\[probe\\] cancelled \\(${name}\\)`))
+    assert.match(lines[0], new RegExp(`\\[probe\\] canceled \\(${name}\\)`))
   })
 
   test(`${name} twice exits immediately with ${code}`, () => {

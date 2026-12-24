@@ -733,8 +733,9 @@ it stays open.
   swapped in during a fresh open can still create an empty file where it
   points. Exploiting it takes write access to the output directory and
   the right to create symlinks, which Windows reserves for elevated
-  shells and Developer Mode. Its signal handling has not been exercised
-  on a real Windows machine, and CI runs it advisory-only.
+  shells and Developer Mode. On a real Windows machine, only a Ctrl-C while
+  waiting for a peer has been tried (it exits with 130, by hand), and CI
+  runs Windows advisory-only.
 - **No independent review** of the cryptographic composition (Q-05). It
   comes after the wire format is frozen (W17), against the claims in
   [`PROTOCOL.md`](PROTOCOL.md) §12. The review that produced W15 was

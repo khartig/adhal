@@ -103,7 +103,7 @@ const PLANTS = [
   {
     what: 'a sender that cancels locally sends no CANCEL',
     file: 'engine/src/transfer.js',
-    find: "      writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'cancelled by sender')\n",
+    find: "      writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'canceled by sender')\n",
     replace: '      Promise.resolve()\n',
     caught: ['S-cancel-local']
   }

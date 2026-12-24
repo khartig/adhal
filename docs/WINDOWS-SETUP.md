@@ -237,13 +237,14 @@ Results are only comparable if they say what was run. Per run:
   summary in `pnpm test`, and the full output of any failure;
 - whether the firewall prompt appeared, and what was chosen.
 
-Two findings from the Windows code review can only be settled on a real
-machine, so these are worth capturing too:
+Two things vary from one Windows machine to the next, so these are worth
+capturing too:
 
 - **Interface names.** LAN discovery skips VPN tunnels by interface
-  name, and the list it checks (`TUNNEL_NAME` in `engine/src/lan.js`) has
-  only macOS and Linux names. Windows names interfaces differently.
-  Record what it reports, with and without any VPN connected:
+  name (`TUNNEL_NAME` in `engine/src/lan.js`), and on Windows each VPN
+  product chooses its own. Avast's is recognized; one without a word like
+  `VPN` or `WireGuard` in it may not be. Record what yours reports, with
+  and without the VPN connected:
 
   ```powershell
   node -e "for (const [n, a] of Object.entries(require('os').networkInterfaces())) console.log(n, a.map((x) => x.family + (x.internal ? ' internal' : '')).join(', '))"

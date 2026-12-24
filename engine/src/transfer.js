@@ -946,7 +946,7 @@ async function offerSource (socket, channel, source, {
       // Teardown stays the caller's job -- this function does not own the
       // socket it was handed.
       const bytes = sent
-      writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'cancelled by sender')
+      writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'canceled by sender')
         .then(() => fail(abortError(bytes, signal && signal.reason)))
     }
 
@@ -963,7 +963,7 @@ async function offerSource (socket, channel, source, {
         const peerReason = decodeCancelReason(body)
         throw new TransferError(
           'ERR_CANCELLED_PEER',
-          peerReason ? `the receiver cancelled: ${peerReason}` : 'the receiver cancelled the transfer',
+          peerReason ? `the receiver canceled: ${peerReason}` : 'the receiver canceled the transfer',
           { peerReason, bytes: sent }
         )
       }
@@ -1987,7 +1987,7 @@ function receiveFile (socket, outputDir, {
     function onAbort () {
       if (settled) return
       const bytes = received
-      writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'cancelled by receiver')
+      writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'canceled by receiver')
         .then(() => fail(abortError(bytes, signal && signal.reason)))
     }
 
@@ -2229,7 +2229,7 @@ function receiveFile (socket, outputDir, {
         const peerReason = decodeCancelReason(body)
         throw new TransferError(
           'ERR_CANCELLED_PEER',
-          peerReason ? `the sender cancelled: ${peerReason}` : 'the sender cancelled the transfer',
+          peerReason ? `the sender canceled: ${peerReason}` : 'the sender canceled the transfer',
           { peerReason, bytes: received }
         )
       }

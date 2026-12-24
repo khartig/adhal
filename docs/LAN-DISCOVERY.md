@@ -510,8 +510,12 @@ off, no DHCP server.
   interfaces named like tunnels (`utun`, `tun`, `tap`, `wg`, `ppp`,
   `ipsec`, `gif`, `stf`, `zt`, `tailscale`; `lanInterfaces` in
   `engine/src/lan.js`). Settled conservatively on 2026-12-08, and to
-  test with the VPN setups the relay trials used. A name is a heuristic:
-  a tunnel named otherwise is still used.
+  test with the VPN setups the relay trials used. Windows shows a
+  product's name instead of a driver's, so since 2026-12-23 a name with
+  `vpn`, `wireguard`, `wintun`, `nordlynx`, `zerotier`, or
+  `cloudflarewarp` anywhere in it is skipped too. Only "Avast SecureLine
+  VPN WireGuard" was seen on a machine. A name is a heuristic: a tunnel
+  named otherwise is still used.
 - **Multicast on a real interface of this Mac.** On 2026-12-08 a
   datagram sent to the group out of `en0` did not loop back to a socket
   in the same process, while one out of loopback did. It may be macOS's
