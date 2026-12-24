@@ -23,13 +23,13 @@
 
 const net = require('net')
 const path = require('path')
-const fs = require('fs')
 const { receiveFile, acceptStream, generateCode, resolveCode } = require('@ad-hal/engine')
 
 const { createProgressReporter } = require('./progress')
 const { installCancelHandler } = require('./signals')
 const { describeError } = require('./report')
 const { createConsent } = require('./consent')
+const { ensureOutputDir } = require('./output-dir')
 const { usage } = require('./usage')
 
 async function main () {
@@ -48,7 +48,7 @@ async function main () {
   }
 
   const outputDir = outputDirArg ? path.resolve(outputDirArg) : process.cwd()
-  await fs.promises.mkdir(outputDir, { recursive: true })
+  await ensureOutputDir(outputDir)
 
   const { code, nameplate, secret } = resolveCode(generateCode())
   const cancel = installCancelHandler({ label: 'receive' })
