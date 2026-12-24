@@ -74,6 +74,19 @@ The symlink rows are from an elevated PowerShell window; an ordinary one refused
 
 The engine these drops ran opened its partial with `wx` at the `.part` name. Since 2026-12-24 it creates the file under a random name and hard-links it there, or renames it where there are no hard links.
 
+## Onto an exFAT USB stick
+
+Done on 2026-12-24, both on commit `3c626b8`. The Mac was on Starlink and the laptop on Comcast, behind an eero mesh, so the two were on different networks. The stick was formatted as exFAT on the laptop, as `F:`. exFAT has no hard links, so this is the path that renames instead.
+
+| Direction | Received into | Result |
+| --- | --- | --- |
+| macOS → Windows | `F:\adhal-test` | saved; the `sha256:` lines matched; only the received file was left in the folder |
+| macOS → Windows | `F:\`, the root of the drive | saved; the `sha256:` lines matched |
+
+Each file was a `README.md`, so these show that receiving there works, not how fast it is. Both drops connected directly over the internet: on both sides, the line printed on connecting named neither the local network nor a relay.
+
+Before `3c626b8`, receiving into the root of a drive failed at the start: `mkdir` with `recursive` gives `EPERM` for a drive root on Windows, though the drive is there and can be written to.
+
 ## Open
 
 - A drop with a VPN connected on the Windows side.
