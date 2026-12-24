@@ -267,7 +267,7 @@ test('replace: true is still available for callers that mean it', async (t) => {
   assert.equal(await fs.promises.readFile(target, 'utf8'), 'NEW')
 })
 
-test('a pre-planted .part symlink cannot redirect the write out of the directory', async (t) => {
+test('a pre-planted .part symlink cannot redirect the write out of the directory', { skip: cannotLink('symlink') }, async (t) => {
   const root = await tmpDir(t, 'harden-symlink')
   const outputDir = path.join(root, 'downloads')
   await fs.promises.mkdir(outputDir)

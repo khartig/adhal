@@ -332,12 +332,6 @@ test('onOffer is told about a partial it may resume, without it being opened', a
   const after = await fs.promises.stat(partPath)
   assertSameBytes(await fs.promises.readFile(partPath), prefix, 'the partial is untouched')
   assert.equal(after.mtimeMs, before.mtimeMs)
-
-  // One reopenPartial would refuse is not offered as resumable either.
-  await fs.promises.rm(partPath)
-  await fs.promises.writeFile(path.join(outputDir, 'elsewhere'), prefix)
-  await fs.promises.symlink(path.join(outputDir, 'elsewhere'), partPath)
-  assert.equal(await partialSeen(['resume']), 0, 'a symlinked partial is not a resume')
 })
 
 test('onOffer can decline, with or without a reason, and nothing is created', async (t) => {
@@ -742,6 +736,17 @@ test('onOffer hears of a partial only when one is there and reopening could take
   assert.equal(await partialHinted(outputDir, manifest), body.length, 'a partial of every byte')
   await fs.promises.writeFile(partPath, crypto.randomBytes(body.length + 1))
   assert.equal(await partialHinted(outputDir, manifest), 0, 'a partial longer than the offer')
+})
+
+test('onOffer is not told of a symlinked partial', { skip: cannotLink('symlink') }, async (t) => {
+  // reopenPartial refuses a symlinked .part, so it is not offered as
+  // resumable either. Its own test, so that a machine that cannot make a
+  // symlink skips this check and not the ones above.
+  const { outputDir, body } = await fixture(t, 'gate-hint-symlink', 4096)
+  const elsewhere = path.join(outputDir, 'elsewhere')
+  await fs.promises.writeFile(elsewhere, body.subarray(0, 1000))
+  await fs.promises.symlink(elsewhere, path.join(outputDir, 'payload.bin.part'))
+  assert.equal(await partialHinted(outputDir, manifestFor(body)), 0)
 })
 
 test('onOffer is not told of a hard-linked partial', { skip: cannotLink('hardlink') }, async (t) => {

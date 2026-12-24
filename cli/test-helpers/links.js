@@ -7,12 +7,11 @@
 // the security ones: a planted `.part` link must never be followed or
 // appended to. They were skipped on every Windows machine on the grounds
 // that "symlinks need privileges" and "hard-link semantics differ". The
-// first is true only without Developer Mode or an elevated token -- and
-// the CI runner has one, as hardening.test.js, which plants a symlink with
-// no skip at all, shows by passing there. The second was never true of
-// NTFS, where hard links need no privilege, and `publish()` already
-// relies on `fs.link` on Windows. A skip on platform name hid the one
-// place the link checks are least proven.
+// first is true only without Developer Mode or an elevated token: the CI
+// runner can make symlinks, and an ordinary Windows 11 laptop refused with
+// EPERM. The second was never true of NTFS, where hard links need no
+// privilege, and `publish()` already relies on `fs.link` on Windows. A
+// skip on platform name hid the one place the link checks are least proven.
 //
 // Synchronous, because node:test reads `skip` when the test is declared.
 
