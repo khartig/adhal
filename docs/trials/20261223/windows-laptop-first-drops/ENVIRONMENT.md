@@ -46,11 +46,12 @@ The drops above ran with Avast's firewall on, and it had the home Wi-Fi marked a
 
 - The first run of `swarm-receive.js` raised the Windows Security prompt, asking whether to allow Node.js on public and private networks. **Cancel** was chosen.
 - The drop still went through, over the DHT: the hashes matched, and neither side said `over the local network`.
-- Later drops did not raise the prompt again.
+- Later drops did not raise the prompt again. Cancel had left two rules for `node.exe`, both inbound, `Block`, on the Private profile.
 
-So with Windows Firewall alone and the prompt refused, receiving on the LAN is blocked and the drop falls back to the DHT. The likely reason the first drops were not blocked is that Avast's firewall, trusting that network, was filtering in place of Windows Firewall.
+With those two rules removed and Avast's firewall still off, the next receive, from an ordinary PowerShell window, raised the prompt again. This time Node.js was allowed. The hashes matched, and both sides said `over the local network`.
+
+So with Windows Firewall alone, the prompt decides: allowed, receiving works on the LAN; refused, it is blocked there and the drop falls back to the DHT. The likely reason the first drops were not blocked is that Avast's firewall, trusting that network, was filtering in place of Windows Firewall.
 
 ## Open
 
-- The same drop with the prompt allowed. It should pair over the LAN; not run yet.
-- The same drop, prompt refused, with no internet. With the LAN blocked and no DHT it should fail; not run.
+- The macOS → Windows drop, prompt refused, with no internet. With the LAN blocked and no DHT it should fail; not run.

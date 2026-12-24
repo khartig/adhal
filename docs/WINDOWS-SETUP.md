@@ -159,12 +159,13 @@ repository turns on pnpm's built-in shell (`shellEmulator` in
 **Windows Firewall.** The LAN tests open a UDP socket on the local
 network. The first time that happens, Windows may show a "Windows
 Defender Firewall has blocked some features of this app" prompt for
-Node.js. Allow it on private networks. Windows asks only once: on the
-laptop, after **Cancel**, it did not ask again, and drops to the laptop
-went over the DHT instead of the LAN. They still completed, but with no
-internet there would be no DHT to fall back to.
+Node.js. Allow it on private networks: on the laptop, drops from a Mac
+then paired over the LAN. Windows asks only once. After **Cancel** it did
+not ask again, and drops to the laptop went over the DHT instead. They
+still completed, but with no internet there would be no DHT to fall back
+to.
 
-To be asked again, remove the rules that answer left. In PowerShell
+To be asked again, remove the `Block` rules that Cancel left. In PowerShell
 opened with **Run as administrator**, list them first:
 
 ```powershell
@@ -172,8 +173,11 @@ $rules = Get-NetFirewallApplicationFilter | Where-Object Program -like '*\node.e
 $rules | Select-Object DisplayName, Direction, Action, Profile
 ```
 
-If those are only the ones for this Node.js, `$rules | Remove-NetFirewallRule`
-removes them, and the next receive should ask again.
+If those are only the ones for this Node.js, remove them with
+`$rules | Remove-NetFirewallRule`. `$rules` still lists them afterwards,
+because it is a saved copy: run both lines again to see what is left. They
+can also be deleted by hand, under Inbound Rules in `wf.msc`. With them
+gone, the next receive asks again.
 
 Another firewall product changes this. With Avast's firewall on, and the
 Wi-Fi marked safe in it, no prompt appeared and drops paired over the LAN
