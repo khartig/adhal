@@ -159,12 +159,25 @@ repository turns on pnpm's built-in shell (`shellEmulator` in
 **Windows Firewall.** The LAN tests open a UDP socket on the local
 network. The first time that happens, Windows may show a "Windows
 Defender Firewall has blocked some features of this app" prompt for
-Node.js. If it does, allow it on private networks. On the one laptop
-tried so far no prompt appeared, and drops paired over the LAN in both
-directions with the firewall on and no rule found for Node.js; why
-nothing blocked the receiving side is not known. If a drop does not pair
-over the LAN on yours, allow Node.js in Windows Security > Firewall &
-network protection > Allow an app through firewall, and try again.
+Node.js. Allow it on private networks. Windows asks only once: on the
+laptop, after **Cancel**, it did not ask again, and drops to the laptop
+went over the DHT instead of the LAN. They still completed, but with no
+internet there would be no DHT to fall back to.
+
+To be asked again, remove the rules that answer left. In PowerShell
+opened with **Run as administrator**, list them first:
+
+```powershell
+$rules = Get-NetFirewallApplicationFilter | Where-Object Program -like '*\node.exe' | Get-NetFirewallRule
+$rules | Select-Object DisplayName, Direction, Action, Profile
+```
+
+If those are only the ones for this Node.js, `$rules | Remove-NetFirewallRule`
+removes them, and the next receive should ask again.
+
+Another firewall product changes this. With Avast's firewall on, and the
+Wi-Fi marked safe in it, no prompt appeared and drops paired over the LAN
+both ways.
 
 What the CI runner reports, for comparison: the CLI package passes with 7
 skipped, and the conformance package passes all 93. The 7 skips are:
