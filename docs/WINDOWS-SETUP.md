@@ -186,8 +186,10 @@ skipped, and the conformance package passes all 93. The 8 skips are:
 
 - three Ctrl-C tests: they need the test's child process alone in its
   console, and on the runner it is not. Nor was it on the laptop, with
-  the output piped to a file. If those three run on yours, that is a
-  result worth recording;
+  the output piped to a file. Ctrl-C itself works on Windows: it has been
+  tried by hand many times on the laptop while receiving, though not yet
+  while sending. If those three run on yours, that is a result worth
+  recording;
 - two tests that count open file descriptors, which Windows gives no
   way to list;
 - one test that needs POSIX file permissions;
@@ -220,8 +222,9 @@ node cli\src\swarm-send.js - .\some-file.pdf
 ```
 
 The receiver shows the offer and asks before writing anything. Both
-sides print a `sha256:` line; they should match. Ctrl-C on either side
-cancels. On the same network, the drop should pair over the LAN: the
+sides print a `sha256:` line; they should match. One Ctrl-C on either
+side cancels, and the other side is told; exiting can take a second or
+two. On the same network, the drop should pair over the LAN: the
 line `connected to ...` on the sender and `connection from ...` on the
 receiver then ends with `over the local network`. If it does not, see the
 firewall note in step 6.

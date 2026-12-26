@@ -100,7 +100,12 @@ Done on 2026-12-24, after 0.2.1 was released, with it installed from npm on the 
 - Drops completed both ways, over the DHT, and the SHA-256 hashes matched.
 - One Ctrl-C on the laptop, in the middle of receiving a file from the Mac, was enough to stop it. The Mac was told: it printed `[swarm-send] the peer canceled the transfer: canceled at the keyboard`.
 
+## Canceling, overall
+
+Reported on 2026-12-25: Ctrl-C has been tried by hand many times on the laptop while receiving, and it cancels consistently. It sometimes takes a second or two to finish, and both ends print the correct messages every time. The tries were not counted or logged one by one.
+
 ## Open
 
+- Ctrl-C on the laptop while it is the one sending. Every cancel above was on the receiving side.
 - A drop over the local network with a VPN connected on the Windows side. The ones above were between different networks.
 - The macOS → Windows drop, prompt refused, with no internet. With the LAN blocked and no DHT it should fail; not run.
