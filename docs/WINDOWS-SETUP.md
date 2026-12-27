@@ -187,8 +187,8 @@ skipped, and the conformance package passes all 93. The 8 skips are:
 - three Ctrl-C tests: they need the test's child process alone in its
   console, and on the runner it is not. Nor was it on the laptop, with
   the output piped to a file. Ctrl-C itself works on Windows: it has been
-  tried by hand many times on the laptop while receiving, though not yet
-  while sending. If those three run on yours, that is a result worth
+  tried by hand many times on the laptop while receiving, and once while
+  sending. If those three run on yours, that is a result worth
   recording;
 - two tests that count open file descriptors, which Windows gives no
   way to list;

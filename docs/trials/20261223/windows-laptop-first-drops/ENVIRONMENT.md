@@ -104,8 +104,24 @@ Done on 2026-12-24, after 0.2.1 was released, with it installed from npm on the 
 
 Reported on 2026-12-25: Ctrl-C has been tried by hand many times on the laptop while receiving, and it cancels consistently. It sometimes takes a second or two to finish, and both ends print the correct messages every time. The tries were not counted or logged one by one.
 
+Then Ctrl-C on the laptop while it was sending to the Mac, over the local network. The cancel worked and the Mac was told, but the laptop gave the wrong reason. The Mac printed:
+
+```
+[swarm-receive] the peer canceled the transfer: canceled at the keyboard
+```
+
+The laptop printed its `canceled (SIGINT), shutting down` line, and then:
+
+```
+[swarm-send] FAILED: the receiver disconnected after 38600707 of 90894234 bytes were sent.
+[swarm-send] the socket also reported: wrote ECONNRESET
+```
+
+This is a bug in the engine, not in Windows. After a cancel, the side that canceled waits up to 250 ms for its CANCEL to go out. If the other side reads it and hangs up within that time, the hang-up is reported in place of the cancel. On one Mac, with both CLIs on a local test network and Ctrl-C in the middle of a 200 MB file, it happened in 6 of 6 cancels by the sender and 6 of 6 by the receiver. When the receiver cancels, it also keeps the `.part` file, which a cancel should discard. The exit code was 130 and the other side was told each time.
+
+Fixed on 2026-12-27, after 0.2.1. The same 12 cancels on that Mac then all reported `canceled after N bytes` on the side that canceled, and left no `.part`. Not yet repeated on the laptop.
+
 ## Open
 
-- Ctrl-C on the laptop while it is the one sending. Every cancel above was on the receiving side.
 - A drop over the local network with a VPN connected on the Windows side. The ones above were between different networks.
 - The macOS → Windows drop, prompt refused, with no internet. With the LAN blocked and no DHT it should fail; not run.

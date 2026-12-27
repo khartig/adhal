@@ -126,6 +126,56 @@ test('a sender that cancels makes the receiver report a cancellation, not a trun
   assert.deepEqual(await fs.promises.readdir(outputDir), [])
 })
 
+// The peer hangs up as soon as it reads our CANCEL, and on a real
+// connection that beats our own write callback: Ctrl-C mid-transfer made
+// the canceling side report "the receiver disconnected" in 6 of 6 runs of
+// the real CLIs, and a canceling receiver kept its partial as if it had
+// been interrupted. The pair above never shows it, because its writes
+// flush at once. Here the canceling side's write callback never comes, so
+// the hang-up always lands first.
+for (const who of /** @type {const} */ (['sender', 'receiver'])) {
+  for (const how of /** @type {const} */ (['close', 'error'])) {
+    test(`a ${who} that cancels reports its own cancel when the peer's hang-up (${how}) beats the flush`, async (t) => {
+      const { sourcePath, outputDir } = await fixture(t, `cancel-hangup-${who}-${how}`)
+      const [txSocket, rxSocket] = duplexPair()
+      const keys = channelKeys()
+      const caps = ['resume']
+      const controller = new AbortController()
+      const mine = who === 'sender' ? txSocket : rxSocket
+      // As the CLIs do: a late error on a finished socket is not a crash.
+      mine.on('error', () => {})
+
+      let canceledAt = null
+      const onProgress = ({ bytes, total }) => {
+        if (canceledAt !== null || bytes === 0 || bytes >= total) return
+        canceledAt = bytes
+        const write = mine.write.bind(mine)
+        mine.write = (/** @type {any} */ frame) => write(frame)
+        controller.abort('canceled at the keyboard')
+        // Well inside CANCEL_FLUSH_MS, whose timer would settle it.
+        setImmediate(() => mine.destroy(how === 'error' ? new Error('connection reset by peer') : undefined))
+      }
+      const canceling = { signal: controller.signal, onProgress }
+
+      const [sent, received] = await Promise.all([
+        settle(sendFile(txSocket, sourcePath, { ...keys.sender, caps, ...(who === 'sender' ? canceling : {}) })),
+        settle(receiveFile(rxSocket, outputDir, { ...keys.receiver, caps, ...(who === 'receiver' ? canceling : {}) }))
+      ])
+      const [own, peer] = who === 'sender' ? [sent, received] : [received, sent]
+
+      assert.notEqual(canceledAt, null, 'the cancel landed mid-transfer')
+      assert.equal(own.ok, false)
+      assert.equal(own.error.code, 'ABORT_ERR', own.error.message)
+      assert.equal(own.error.cause, 'canceled at the keyboard')
+      assert.equal(typeof own.error.bytes, 'number')
+      assert.equal(own.error.partial, undefined, 'a cancel keeps nothing to resume')
+      assert.equal(peer.ok, false)
+      assert.equal(peer.error.code, 'ERR_CANCELLED_PEER')
+      assert.deepEqual(await fs.promises.readdir(outputDir), [], 'the partial is discarded')
+    })
+  }
+}
+
 test('an already-aborted signal rejects before a single byte moves', async (t) => {
   const { sourcePath, outputDir } = await fixture(t, 'cancel-pre', 1024)
   const controller = new AbortController()

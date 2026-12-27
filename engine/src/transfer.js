@@ -766,6 +766,12 @@ async function offerSource (socket, channel, source, {
     let timer = null
     /** @type {import('stream').Readable | null} */
     let readStream = null
+    // Our own cancel, from the moment it is asked for until it settles.
+    // The peer hangs up as soon as it reads our CANCEL, usually before the
+    // write has flushed here, so a connection lost in between is this
+    // cancel ending and not a failure of its own.
+    /** @type {Error | null} */
+    let canceling = null
 
     const clearTimer = () => {
       if (timer) clearTimeout(timer)
@@ -813,6 +819,10 @@ async function offerSource (socket, channel, source, {
     // own error is kept as `.cause`.
     const onError = (err) => {
       if (settled) return
+      if (canceling) {
+        fail(canceling)
+        return
+      }
       const lost = connectionLost()
       lost.cause = err
       fail(lost)
@@ -824,7 +834,7 @@ async function offerSource (socket, channel, source, {
     // which part of the transfer it cut off.
     function onClosed () {
       if (settled) return
-      fail(connectionLost())
+      fail(canceling || connectionLost())
     }
 
     function connectionLost () {
@@ -945,9 +955,12 @@ async function offerSource (socket, channel, source, {
       // caller tears the socket down as soon as it sees our rejection.
       // Teardown stays the caller's job -- this function does not own the
       // socket it was handed.
-      const bytes = sent
+      const canceled = abortError(sent, signal && signal.reason)
+      // Before the write: a transport that delivers synchronously can bring
+      // the peer's hang-up back inside it.
+      canceling = canceled
       writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'canceled by sender')
-        .then(() => fail(abortError(bytes, signal && signal.reason)))
+        .then(() => fail(canceled))
     }
 
     // The sender now READS, which it never did before the failure-reporting work: a CANCEL
@@ -1879,6 +1892,10 @@ function receiveFile (socket, outputDir, {
     /** @type {NodeJS.Timeout | null} */
     let checkpointTimer = null
     let checkpointing = false
+    // Our own cancel, from the moment it is asked for until it settles;
+    // see fail.
+    /** @type {Error | null} */
+    let canceling = null
 
     if (signal && signal.aborted) {
       reject(abortError(0, signal.reason))
@@ -2012,8 +2029,17 @@ function receiveFile (socket, outputDir, {
     // keepsPartial. It is passed by the three call sites that mean it --
     // a close, a socket error, and a stall -- rather than inferred from an
     // error code, so a new failure path discards unless it says otherwise.
+    //
+    // An interruption after our own cancel is that cancel ending: the
+    // sender hangs up as soon as it reads our CANCEL, usually before the
+    // write has flushed here. It is reported as the cancel, and like any
+    // cancel it keeps no partial.
     function fail (err, notice = null, interrupted = false) {
       if (settled) return
+      if (canceling && interrupted) {
+        err = canceling
+        interrupted = false
+      }
       settled = true
       detach()
       const told = notice ? writeFlushed(socket, notice) : Promise.resolve()
@@ -2073,9 +2099,11 @@ function receiveFile (socket, outputDir, {
 
     function onAbort () {
       if (settled) return
-      const bytes = received
+      const canceled = abortError(received, signal && signal.reason)
+      // Before the write, for the reason given at the sender's onAbort.
+      canceling = canceled
       writeCancel(socket, channel, (signal && typeof signal.reason === 'string') ? signal.reason : 'canceled by receiver')
-        .then(() => fail(abortError(bytes, signal && signal.reason)))
+        .then(() => fail(canceled))
     }
 
     // Paired with the pause in handleMessage: the receiver's disk is now

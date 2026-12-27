@@ -253,7 +253,9 @@ confirmation.
 that aborts writes CANCEL, waits up to 250 ms for it to flush, and rejects
 with `AbortError`; the peer rejects with `ERR_CANCELLED_PEER` and the
 reason. Without that flush window the peer would see a reset, which looks
-exactly like a dead hole punch. How long a cancel takes to land was
+exactly like a dead hole punch. The peer often reads CANCEL and hangs up
+before the window ends; the side that aborted reports that as its cancel,
+not as a lost connection, and a receiver keeps no partial. How long a cancel takes to land was
 measured, not estimated (PROTOCOL §8.2): about one chunk when the receiver
 cancels, and several times that when the sender does, because the
 sender's CANCEL queues behind whatever the kernel already buffered.
