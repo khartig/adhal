@@ -83,7 +83,12 @@ async function main () {
 
   // The human lines, or nothing: with --json the events are the output.
   const events = argv.includes('--json') ? createEventStream({ role: 'send' }) : null
-  const say = events ? () => {} : (/** @type {string} */ line) => { process.stdout.write(`${line}\n`) }
+  const progress = events
+    ? { onProgress: events.onProgress, close: events.flushProgress, log: () => {} }
+    : createProgressReporter({ label: 'swarm-send' })
+  // Through progress.log, so that a line printed while the bar is up, such
+  // as a second peer having the code, gets a line of its own (./progress.js).
+  const say = progress.log
   /** @type {Array<{ kind: string, message: string }>} warnings raised before `start` */
   const held = []
   const sayError = events ? () => {} : (/** @type {string} */ line) => { process.stderr.write(`${line}\n`) }
@@ -197,9 +202,6 @@ async function main () {
     say(`[swarm-send] note: ${message}`)
   })
   const cancel = installCancelHandler({ label: 'swarm-send', log: say })
-  const progress = events
-    ? { onProgress: events.onProgress, close: events.flushProgress }
-    : createProgressReporter({ label: 'swarm-send' })
   /** @type {Error | null} */
   let socketError = null
   // The paired connection, for its transport counters on the final event;

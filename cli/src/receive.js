@@ -52,7 +52,10 @@ async function main () {
   await ensureOutputDir(outputDir)
 
   const { code, nameplate, secret } = resolveCode(generateCode())
-  const cancel = installCancelHandler({ label: 'receive' })
+  const progress = createProgressReporter({ label: 'receive' })
+  // Through progress.log, so that a Ctrl-C while the bar is up gets a line
+  // of its own (./progress.js).
+  const cancel = installCancelHandler({ label: 'receive', log: progress.log })
   const consent = createConsent({ yes: argv.includes('--yes'), label: 'receive', signal: cancel.signal })
 
   const server = net.createServer((socket) => {
@@ -68,7 +71,6 @@ async function main () {
     // them, and teardown after, where an unheard reset would otherwise
     // crash the process rather than be reported.
     socket.on('error', () => {})
-    const progress = createProgressReporter({ label: 'receive' })
 
     acceptStream(socket, { nameplate, secret, signal: cancel.signal })
       .then(({ pending, sendKey, receiveKey, caps }) => {

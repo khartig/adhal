@@ -172,7 +172,12 @@ async function main () {
   const events = parsed.json
     ? createEventStream({ role: 'receive', stream: parsed.toStdout ? process.stderr : process.stdout })
     : null
-  const say = events ? () => {} : (/** @type {string} */ line = '') => { humanOut.write(`${line}\n`) }
+  const progress = events
+    ? { onProgress: events.onProgress, close: events.flushProgress, log: () => {} }
+    : createProgressReporter({ label: 'swarm-receive', stream: humanOut })
+  // Through progress.log, so that a line printed while the bar is up, such
+  // as a second peer having the code, gets a line of its own (./progress.js).
+  const say = progress.log
   /** @type {Array<{ kind: string, message: string }>} warnings raised before `start` */
   const held = []
   const sayError = events ? () => {} : (/** @type {string} */ line) => { process.stderr.write(`${line}\n`) }
@@ -264,9 +269,6 @@ async function main () {
     say(`[swarm-receive] note: ${message}`)
   })
   const cancel = installCancelHandler({ label: 'swarm-receive', log: say })
-  const progress = events
-    ? { onProgress: events.onProgress, close: events.flushProgress, log: () => {} }
-    : createProgressReporter({ label: 'swarm-receive', stream: humanOut })
   /** @type {Error | null} */
   let socketError = null
   // The paired connection, kept outside the try so a failure can report
@@ -392,11 +394,11 @@ async function main () {
         }
         say(`[swarm-receive] announced${announcedOn === 'lan' ? ' on the local network' : ''}, waiting for a peer...`)
         if (generated && !events) {
-          say()
+          say('')
           printQr(encodeQrPayload(code), say)
-          say()
+          say('')
           say(`  scan the code above, or type:  ${code}`)
-          say()
+          say('')
         }
       }
     })
@@ -469,11 +471,11 @@ async function main () {
         // terminal, before anything has validated that it is printable.
         // A name carrying ESC or a bidi override forged whatever it liked
         // on this line until displayName existed.
-        progress.log(`[swarm-receive] manifest: ${displayName(manifest.name)} (${manifest.size === null ? 'streamed, size unknown until it ends' : `${manifest.size} bytes`})`)
+        say(`[swarm-receive] manifest: ${displayName(manifest.name)} (${manifest.size === null ? 'streamed, size unknown until it ends' : `${manifest.size} bytes`})`)
         // A partial from an interrupted drop was found, re-hashed, and is
         // being continued. It is verified with the rest at the end: if it
         // was not this file's, the digest says so and it is discarded.
-        if (resumeFrom > 0) progress.log(`[swarm-receive] resuming from byte ${resumeFrom} of an earlier, interrupted attempt`)
+        if (resumeFrom > 0) say(`[swarm-receive] resuming from byte ${resumeFrom} of an earlier, interrupted attempt`)
       }
     })
 

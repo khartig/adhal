@@ -57,8 +57,10 @@ async function main () {
   }
 
   const socket = net.createConnection({ host: '127.0.0.1', port })
-  const cancel = installCancelHandler({ label: 'send' })
   const progress = createProgressReporter({ label: 'send' })
+  // Through progress.log, so that a Ctrl-C while the bar is up gets a line
+  // of its own (./progress.js).
+  const cancel = installCancelHandler({ label: 'send', log: progress.log })
 
   socket.on('connect', async () => {
     console.log(`[send] connected to 127.0.0.1:${port}`)

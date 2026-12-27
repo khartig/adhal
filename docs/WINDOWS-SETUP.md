@@ -187,9 +187,8 @@ skipped, and the conformance package passes all 93. The 8 skips are:
 - three Ctrl-C tests: they need the test's child process alone in its
   console, and on the runner it is not. Nor was it on the laptop, with
   the output piped to a file. Ctrl-C itself works on Windows: it has been
-  tried by hand many times on the laptop while receiving, and once while
-  sending. If those three run on yours, that is a result worth
-  recording;
+  tried by hand on the laptop, sending and receiving. If those three run
+  on yours, that is a result worth recording;
 - two tests that count open file descriptors, which Windows gives no
   way to list;
 - one test that needs POSIX file permissions;
@@ -229,6 +228,27 @@ line `connected to ...` on the sender and `connection from ...` on the
 receiver then ends with `over the local network`. If it does not, see the
 firewall note in step 6.
 
+**Waiting longer for the other machine.** The receiver gives up if no
+sender connects within 30 seconds, and the sender after 2 minutes. To
+change that, set `ADHAL_JOIN_TIMEOUT`, in milliseconds; `0` waits
+indefinitely. The `ADHAL_JOIN_TIMEOUT=0 node ...` form in the macOS and
+Linux examples does not work in PowerShell. Set it first, on a line of its
+own:
+
+```powershell
+$env:ADHAL_JOIN_TIMEOUT = 0
+node cli\src\swarm-receive.js --new $HOME\Downloads
+```
+
+It applies to everything run in that window until you close it. To go back
+to the defaults sooner:
+
+```powershell
+Remove-Item Env:ADHAL_JOIN_TIMEOUT
+```
+
+The other `ADHAL_` variables are set the same way.
+
 ## 8. What to record
 
 Results are only comparable if they say what was run. Per run:
@@ -261,7 +281,7 @@ capturing too:
   node engine\scratch-lan-probe.js
   ```
 
-  By default it prints address kinds, not addresses; `--show-addresses`
+  By default, it prints address kinds, not addresses; `--show-addresses`
   is for when the addresses themselves are needed.
 
 Results go under `docs/trials/`, as the LAN and CLI trials do.

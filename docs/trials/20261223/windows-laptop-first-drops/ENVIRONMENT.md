@@ -119,7 +119,16 @@ The laptop printed its `canceled (SIGINT), shutting down` line, and then:
 
 This is a bug in the engine, not in Windows. After a cancel, the side that canceled waits up to 250 ms for its CANCEL to go out. If the other side reads it and hangs up within that time, the hang-up is reported in place of the cancel. On one Mac, with both CLIs on a local test network and Ctrl-C in the middle of a 200 MB file, it happened in 6 of 6 cancels by the sender and 6 of 6 by the receiver. When the receiver cancels, it also keeps the `.part` file, which a cancel should discard. The exit code was 130 and the other side was told each time.
 
-Fixed on 2026-12-27, after 0.2.1. The same 12 cancels on that Mac then all reported `canceled after N bytes` on the side that canceled, and left no `.part`. Not yet repeated on the laptop.
+Fixed on 2026-12-27, after 0.2.1. The same 12 cancels on that Mac then all reported `canceled after N bytes` on the side that canceled, and left no `.part`.
+
+Repeated on the laptop with the fix, run from the repository, one Ctrl-C each way in the middle of a drop over the local network:
+
+| Canceled on the laptop while | The laptop said | The Mac said |
+|---|---|---|
+| Sending 90894234 bytes | `canceled after 51904512 bytes. The peer was told` | `the peer canceled the transfer: canceled at the keyboard` |
+| Receiving 56960605 bytes | `canceled after 18219008 bytes. The peer was told` | `the peer canceled the transfer: canceled at the keyboard` |
+
+The receive left no `.part` file on the laptop.
 
 ## Open
 

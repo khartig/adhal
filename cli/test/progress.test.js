@@ -23,6 +23,7 @@ const os = require('node:os')
 const fs = require('node:fs')
 const crypto = require('node:crypto')
 const { spawn } = require('node:child_process')
+const createTestnet = require('hyperdht/testnet')
 
 const { sendFile, receiveFile } = require('@ad-hal/engine')
 const { slow } = require('../test-helpers/tiers')
@@ -303,3 +304,72 @@ test('the CLI prints progress and still prints the exact lines the rest of the s
   assert.match(receiveOut.stdout, /^\[receive\] verified: /m)
   assert.match(receiveOut.stdout, /^\[receive\] saved to: .+source\.bin$/m)
 })
+
+// Lines printed mid-transfer used to be plain writes, and landed on the end
+// of the bar: `[...]  52%  45.1 MB / 86.7 MB[swarm-send] canceled (SIGINT)`.
+// Ctrl-C in all four commands, because each wires its own handler to its
+// own bar. The second-peer warning in the two that can give it, standing in
+// for every note they print, since those all go through the same `say`.
+const PRELOAD = path.join(REPO_ROOT, 'cli', 'test-helpers', 'at-bar-preload.js')
+const AT_BAR = [
+  ...['send', 'receive', 'swarm-send', 'swarm-receive'].map((name) => ({ name, action: 'ctrl-c', prints: 'canceled (SIGINT)', exit: 130 })),
+  { name: 'swarm-send', action: 'drop-taken', prints: 'another receiver (', exit: 0 },
+  { name: 'swarm-receive', action: 'drop-taken', prints: 'another peer (', exit: 0 }
+]
+for (const { name: subject, action, prints, exit } of AT_BAR) {
+  test(`${action} in ${subject} while the bar is up prints its line on a line of its own`, slow, async (t) => {
+    const dir = await tmpDir(t, `at-bar-${subject}`)
+    const sourcePath = path.join(dir, 'source.bin')
+    const outputDir = path.join(dir, 'received')
+    await fs.promises.mkdir(outputDir)
+    await fs.promises.writeFile(sourcePath, crypto.randomBytes(1024 * 1024))
+
+    const overSwarm = subject.startsWith('swarm-')
+    /** @type {Record<string, string | undefined>} */
+    const env = { ...process.env, ADHAL_LAN: 'off', ADHAL_NO_PROGRESS: undefined, ADHAL_TEST_AT_BAR: action }
+    if (overSwarm) {
+      const testnet = await createTestnet(3)
+      t.after(() => testnet.destroy())
+      env.ADHAL_BOOTSTRAP = JSON.stringify(testnet.bootstrap)
+    }
+
+    const run = (/** @type {string} */ name, /** @type {string[]} */ args) => {
+      const child = spawn(process.execPath, [
+        ...(name === subject ? ['--require', PRELOAD] : []),
+        path.join(REPO_ROOT, 'cli', 'src', `${name}.js`), ...args
+      ], { env })
+      const out = { stdout: '', stderr: '' }
+      child.stdout.on('data', (c) => { out.stdout += c.toString('utf8') })
+      child.stderr.on('data', (c) => { out.stderr += c.toString('utf8') })
+      t.after(() => { if (child.exitCode === null) child.kill('SIGKILL') })
+      const exited = new Promise((resolve) => child.on('close', resolve))
+      return { child, out, exited }
+    }
+
+    const receiver = overSwarm
+      ? run('swarm-receive', ['--new', outputDir, '--yes'])
+      : run('receive', ['0', outputDir, '--yes'])
+    const seen = async (/** @type {RegExp} */ pattern) => {
+      const deadline = Date.now() + 30000
+      for (;;) {
+        const match = receiver.out.stdout.match(pattern)
+        if (match) return match[1]
+        if (Date.now() > deadline) assert.fail(`the receiver never printed ${pattern}\n${receiver.out.stdout}\n${receiver.out.stderr}`)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+    }
+    const code = await seen(/(?:code|or type): +(\S+)\r?\n/)
+    const sender = overSwarm
+      ? run('swarm-send', ['-', sourcePath])
+      : run('send', [await seen(/listening on 127\.0\.0\.1:(\d+)/), '-', sourcePath])
+    sender.child.stdin.end(`${code}\n`)
+
+    const own = subject.endsWith('send') ? sender : receiver
+    assert.equal(await own.exited, exit, `${own.out.stdout}\n${own.out.stderr}`)
+    // The bar is cleared, and the message takes its line.
+    const clean = `\r\x1b[2K[${subject}] ${prints}`
+    assert.ok(own.out.stdout.includes(clean), JSON.stringify(own.out.stdout.slice(-600)))
+    const rest = own.out.stdout.slice(own.out.stdout.indexOf(clean) + clean.length)
+    assert.match(rest, /^[^\r\n]*\n/, 'and it ends its own line')
+  })
+}

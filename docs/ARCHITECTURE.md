@@ -334,6 +334,7 @@ does not count them as tests:
 | `fake-swarm.js` | An in-memory swarm for `acceptOnce`/`connectOnce`, so their candidate rules run without a DHT |
 | `test-peer.js` | A hand-played peer on a testnet that does not fall into hyperdht's pairing race |
 | `interrupt.js` | A real Ctrl-C to a child process, Windows included |
+| `at-bar-preload.js` | A terminal, and a Ctrl-C or a second-peer warning while the progress bar is up, in a spawned CLI, loaded with `node --require` |
 | `tiers.js` | The `slow` marker |
 | `relay.js` | A blind-relay server on a testnet, optionally one that alters what it relays, speaks on both legs itself, or cuts a pairing past a byte cap; a peer whose hole punch always fails; and a raw stream through the relay with no Noise on it (THREAT-MODEL §8, gate 1) |
 | `fail-punch-preload.js` | The same punch failure in a spawned CLI, loaded with `node --require` |
