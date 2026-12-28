@@ -90,7 +90,7 @@ ad-hal-receive --new $HOME\Downloads
 ```
 
 Up to 0.2.1, don't use `~` there: PowerShell can pass it on as it is, and
-the file would land in a new folder named `~`. After 0.2.1, `~` works too.
+the file would land in a new folder named `~`. From 0.2.2, `~` works too.
 
 `--new` creates a fresh code. It is needed whenever you name a folder,
 because a single word after `ad-hal-receive` on its own is read as a code

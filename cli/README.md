@@ -31,7 +31,7 @@ ad-hal-receive --new ~/Downloads
 ad-hal-send - ./report.pdf
 ```
 
-In PowerShell on Windows, `~/Downloads` works after 0.2.1. Up to 0.2.1,
+In PowerShell on Windows, `~/Downloads` works from 0.2.2. Up to 0.2.1,
 write `$HOME\Downloads`, or the file lands in a new folder named `~`.
 
 The receiver is shown the file's name, size, and SHA-256, and is asked

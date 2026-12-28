@@ -405,9 +405,11 @@ The order from here:
    version, not a patch, because LAN discovery is on by default and
    shows each drop to the local network (decided 2026-12-22). Its notes
    are `docs/releases/0.2.0.md`.
-6. **Now: 0.2.1**, the first release that supports Windows. Its notes
-   are `docs/releases/0.2.1.md`. After it, the macOS and Linux desktop
-   app, next in this stage's order.
+6. **Done: 0.2.1**, the first release that supports Windows. Its notes
+   are `docs/releases/0.2.1.md`.
+7. **Now: 0.2.2**, a fix for how a cancel mid-transfer is reported. Its
+   notes are `docs/releases/0.2.2.md`. After it, the macOS and Linux
+   desktop app, next in this stage's order.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
 key (§3).
