@@ -256,6 +256,51 @@ test('a receiver that vanishes mid-send is reported as the send phase', async (t
   assert.equal(outcome.error.phase, 'send')
 })
 
+// The sender reads the whole file before it offers it. Nothing listened to
+// the socket meanwhile, so a receiver that left then was never noticed, and
+// the send waited out acceptTimeout, 5 minutes, for an answer.
+test('a receiver that leaves before the offer ends the send there, without reading on', async (t) => {
+  const { sourcePath } = await fixture(t, 'left-early', 8 * 1024 * 1024)
+  const probe = await fs.promises.open(sourcePath, 'r')
+  const reads = t.mock.method(Object.getPrototypeOf(probe), 'read')
+  await probe.close()
+  for (const when of ['before', 'during']) {
+    reads.mock.resetCalls()
+    const [socket, peer] = duplexPair()
+    socket.on('error', () => {})
+    const reset = new Error('reset')
+    if (when === 'before') {
+      const closed = new Promise((resolve) => socket.once('close', resolve))
+      socket.destroy()
+      await closed
+    }
+    const sending = sendFile(socket, sourcePath, { ...channelKeys().sender, acceptTimeout: 20000 })
+    if (when === 'during') socket.destroy(reset)
+    const { ok, error } = await settle(sending)
+    peer.destroy()
+    assert.equal(ok, false)
+    assert.equal(error.code, 'ERR_CONNECTION', when)
+    assert.equal(error.phase, 'offer')
+    assert.equal(error.bytes, 0)
+    assert.equal(error.cause, when === 'during' ? reset : undefined)
+    assert.ok(reads.mock.callCount() < 8, `${reads.mock.callCount()} reads, ${when}`)
+    for (const event of ['error', 'end', 'close']) assert.ok(socket.listenerCount(event) <= 1, `${event} listeners left behind`)
+  }
+})
+
+test('a cancel while the file is being hashed stops the reading', async (t) => {
+  const { sourcePath } = await fixture(t, 'cancel-hash', 8 * 1024 * 1024)
+  const probe = await fs.promises.open(sourcePath, 'r')
+  const reads = t.mock.method(Object.getPrototypeOf(probe), 'read')
+  await probe.close()
+  const [socket] = duplexPair()
+  const abort = new AbortController()
+  const sending = sendFile(socket, sourcePath, { ...channelKeys().sender, signal: abort.signal })
+  abort.abort()
+  await assert.rejects(sending, { code: 'ABORT_ERR' })
+  assert.ok(reads.mock.callCount() < 8, `${reads.mock.callCount()} reads`)
+})
+
 test('the receiver sends {ok, sha256} only once the file is under its real name', async (t) => {
   const { body, sha256, outputDir } = await fixture(t, 'result-rx-ok', 1024)
   const { rxSocket, keys, frames, offer } = senderPeer()

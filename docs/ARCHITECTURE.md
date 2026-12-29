@@ -234,7 +234,8 @@ first looks for `<name>.part`. It is reopened with `O_NOFOLLOW`, and it
 must have one link and be no longer than the offer. It is re-hashed up to
 the last 1 MiB boundary and proposed as `ACCEPT{n}`. The sender answers
 with PREFIX, the digest of its own first *n* bytes, from digests it
-recorded while hashing, so the skipped part is never re-read. On a match
+recorded while hashing, so on Node the skipped part is never re-read (for
+Bare, see below). On a match
 the partial is adopted from *n*; otherwise it is truncated to zero, and
 the same connection starts over (PROTOCOL §7.5). Only an interruption
 keeps a partial; a cancel, a mismatch, or a protocol error discards it.
@@ -311,9 +312,15 @@ Known limits:
   exact ids, so the CLI on Windows is not affected. The fix is exact ids
   from `bare-fs`. This comes from reading the code and the NTFS id format;
   nothing has been run under Bare on Windows.
-- **Hashing before a send is slower:** 54 MiB/s, against 2,300 for
-  Bare's native hash, which cannot copy its state for the prefix digests.
-  Receiving a fresh file uses the native hash.
+- **A resumed send reads the skipped part again,** to hash it. Bare's
+  native hash cannot copy its state, so the digests of the prefixes cannot
+  be recorded on the first pass, as they are on Node. The receiver waits
+  60 s for this and 30 s for the offer, and the prefix is never longer than
+  the file, so a disk that is fast enough for the offer is fast enough for
+  this. Up to 0.2.3 the engine used a JavaScript hash instead, at 54 MiB/s,
+  and a file over about 1.6 GB could not be offered in the 30 s. On
+  2026-12-29, on an Apple silicon Mac, a 7.9 GB file was offered 5.6 s
+  after the sender started, connecting included.
 - **CI does not run Bare.** It runs the code for Bare on Node.
 - Not tried: two machines, the public DHT, a relay, and a packaged app.
 

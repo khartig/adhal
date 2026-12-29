@@ -971,6 +971,11 @@ the SHA-256 of the first `k * 2^20` bytes. That costs 32 bytes per MiB,
 `n = size` is the manifest's own `sha256`. The cost is at most 1 MiB less
 resumed than the partial held, which is re-sent.
 
+Nothing on the wire shows how the sender came by the digest. One whose hash
+cannot be copied mid-way may read the prefix again, as this engine does
+under Bare (`ARCHITECTURE.md`, Under Bare), if it can do so within the time
+the receiver waits for PREFIX.
+
 **The receiver's rules.**
 
 - It compares its re-hashed prefix digest with `PREFIX.sha256` in

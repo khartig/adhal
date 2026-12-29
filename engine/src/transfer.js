@@ -197,55 +197,57 @@ function declineCodeFor (err) {
   return err instanceof TransferError && DECLINE_CODES.includes(err.code) ? err.code : 'ERR_RECEIVER_FAILED'
 }
 
-function hashFile (filePath) {
-  return hashFileWithPrefixes(filePath).then(({ sha256 }) => sha256)
+async function hashFile (filePath) {
+  const handle = await fs.promises.open(filePath, 'r')
+  try {
+    return (await hashStart(handle, (await handle.stat()).size)).sha256
+  } finally {
+    await handle.close()
+  }
 }
 
-// The whole-file digest the manifest carries, and on the same single read
-// the digest of every PREFIX_BOUNDARY-aligned prefix: `prefixes[k - 1]` is
-// the SHA-256 of the first k * PREFIX_BOUNDARY bytes. These are what the
+// What a read is stopped with. Never seen by a caller: whoever stopped it
+// has the reason, and reports that.
+const STOPPED = new Error('stopped')
+
+// The digest of a file's first `length` bytes. For the whole file that is
+// what the manifest carries, and with `record`, the same single read also
+// takes the digest of every PREFIX_BOUNDARY-aligned prefix: `prefixes[k - 1]`
+// is the SHA-256 of the first k * PREFIX_BOUNDARY bytes. These are what the
 // sender answers a resume's PREFIX from (PROTOCOL.md section 7.5), so a
 // resumed transfer never re-reads the part of the file it skips. 32 bytes
 // per MiB: 256 KB at the 8 GiB default cap.
 //
-// A read chunk does not respect the boundaries, so it is split at them;
-// `hash.copy()` finalizes a snapshot without disturbing the running state.
+// No read crosses a boundary, so none has to be split at one. `hash.copy()`
+// finalizes a snapshot without disturbing the running state.
 //
-// Given a FileHandle and a size, exactly that many bytes are hashed through
-// that handle -- see sendFile for why. Given a path, the whole file is.
+// Exactly `length` bytes, so a file that grows while it is hashed cannot
+// yield a digest over more than the manifest declares. One that shrinks
+// yields a digest of what there was, which then matches nothing.
 /**
- * @param {string | import('fs').promises.FileHandle} source
- * @param {number} [size] with a FileHandle: how many bytes to hash
+ * @param {fs.promises.FileHandle} handle
+ * @param {number} length
+ * @param {{ record?: boolean, stopped?: () => boolean }} [options]
+ *   `stopped` is asked before every read; true rejects with STOPPED
  * @returns {Promise<{ sha256: string, prefixes: Buffer[] }>}
  */
-function hashFileWithPrefixes (source, size) {
-  return new Promise((resolve, reject) => {
-    const hash = runtime.createPrefixHash()
-    /** @type {Buffer[]} */
-    const prefixes = []
-    let position = 0
-    if (typeof source !== 'string' && size === 0) {
-      // A read stream cannot be asked for zero bytes (`end: -1` reads the
-      // whole file), and there is nothing to hash.
-      resolve({ sha256: hash.digest('hex'), prefixes })
-      return
-    }
-    const stream = typeof source === 'string'
-      ? fs.createReadStream(source)
-      : runtime.readRange(source, { start: 0, end: /** @type {number} */ (size) - 1 })
-    stream.on('data', (/** @type {Buffer} */ chunk) => {
-      let offset = 0
-      while (offset < chunk.length) {
-        const take = Math.min(chunk.length - offset, PREFIX_BOUNDARY - (position % PREFIX_BOUNDARY))
-        hash.update(chunk.subarray(offset, offset + take))
-        offset += take
-        position += take
-        if (position % PREFIX_BOUNDARY === 0) prefixes.push(hash.copy().digest())
-      }
-    })
-    stream.on('end', () => resolve({ sha256: hash.digest('hex'), prefixes }))
-    stream.on('error', reject)
-  })
+async function hashStart (handle, length, { record = false, stopped = () => false } = {}) {
+  /** @type {import('./runtime').PrefixHash} */
+  const hash = record ? runtime.createPrefixHash() : /** @type {any} */ (crypto.createHash('sha256'))
+  /** @type {Buffer[]} */
+  const prefixes = []
+  const buffer = Buffer.allocUnsafe(PREFIX_BOUNDARY)
+  let position = 0
+  while (position < length) {
+    if (stopped()) throw STOPPED
+    const want = Math.min(PREFIX_BOUNDARY - (position % PREFIX_BOUNDARY), length - position)
+    const { bytesRead } = await handle.read(buffer, 0, want, position)
+    if (bytesRead === 0) break
+    hash.update(buffer.subarray(0, bytesRead))
+    position += bytesRead
+    if (record && position % PREFIX_BOUNDARY === 0) prefixes.push(hash.copy().digest())
+  }
+  return { sha256: hash.digest('hex'), prefixes }
 }
 
 // Writes one frame and waits for it to flush, capped. Never rejects: a
@@ -549,7 +551,7 @@ function progressReporter (onProgress, total) {
  */
 async function sendFile (socket, filePath, options = /** @type {any} */ ({})) {
   const { chunkSize = DEFAULT_CHUNK_SIZE } = options
-  return offerAndSend(socket, options, async () => {
+  return offerAndSend(socket, options, async (stopped) => {
     // ONE OPEN, ONE DESCRIPTOR, for the size, the hash, and every byte sent
     // (Q-16). These were three separate opens of a path -- stat, then a read
     // stream to hash, then another to send -- so a file swapped at that
@@ -568,9 +570,18 @@ async function sendFile (socket, filePath, options = /** @type {any} */ ({})) {
         throw new TypeError(`${path.basename(filePath)} is not a regular file; use streaming for a pipe or device`)
       }
       const size = stat.size
-      // Exactly `size` bytes, so a file that grows while it is hashed
-      // cannot yield a digest over more than the manifest declares.
-      const { sha256, prefixes } = await hashFileWithPrefixes(handle, size)
+      const { sha256, prefixes } = await hashStart(handle, size, { record: runtime.recordsPrefixes, stopped })
+      let closing = false
+      /** @type {Promise<any>} */
+      let rereading = Promise.resolve()
+      // Only where the one pass could not record prefixes (runtime.js). The
+      // receiver waits for this read, for twice as long as it waited for the
+      // offer, and it is never longer than the read that came before that.
+      const reread = (/** @type {number} */ n) => {
+        const read = hashStart(handle, n, { stopped: () => closing })
+        rereading = read.catch(() => {})
+        return read.then((start) => Buffer.from(start.sha256, 'hex'))
+      }
       return {
         name: path.basename(filePath),
         size,
@@ -578,7 +589,10 @@ async function sendFile (socket, filePath, options = /** @type {any} */ ({})) {
         // What PREFIX carries for a resumeFrom the sender has already checked
         // is on a boundary or is the whole file (onAccept). The whole file's
         // prefix digest is the manifest's own.
-        prefixDigest: (/** @type {number} */ n) => n === size ? Buffer.from(sha256, 'hex') : prefixes[n / PREFIX_BOUNDARY - 1],
+        prefixDigest: (/** @type {number} */ n) => {
+          if (n === size) return Buffer.from(sha256, 'hex')
+          return runtime.recordsPrefixes ? prefixes[n / PREFIX_BOUNDARY - 1] : reread(n)
+        },
         // Capping the read at the size we hashed and declared means a file
         // that GREW mid-send is sent as the manifest describes rather than
         // overrunning it; a file that SHRANK is caught by the assertion
@@ -589,7 +603,13 @@ async function sendFile (socket, filePath, options = /** @type {any} */ ({})) {
         // `start` is the receiver's resumeFrom: a resumed transfer reads the
         // file from there, and the bytes before it are never read again.
         open: (start) => runtime.readRange(handle, { highWaterMark: chunkSize, start, end: size - 1 }),
-        close: () => handle.close()
+        // Not under a read: its descriptor number could by then be some
+        // other file's.
+        close: async () => {
+          closing = true
+          await rereading
+          await handle.close()
+        }
       }
     } catch (err) {
       await handle.close().catch(() => {})
@@ -655,11 +675,12 @@ async function sendStream (socket, readable, options) {
 // chunks, END for a stream, and RESULT. `describe` supplies what is being
 // sent, and is called only after the keys, the chunk size, and the abort
 // signal have been checked, so a caller that got one of those wrong is told
-// so before the file is hashed or the stream is touched.
+// so before the file is hashed or the stream is touched. Its `stopped`
+// turns true once there is no one to make the offer to.
 /**
  * @param {any} socket
  * @param {any} options see sendFile and sendStream
- * @param {() => Promise<{ name: string, size: number | null, sha256: string | null, prefixDigest?: (n: number) => Buffer, open: (start: number) => import('stream').Readable, close?: () => Promise<void> }>} describe
+ * @param {(stopped: () => boolean) => Promise<{ name: string, size: number | null, sha256: string | null, prefixDigest?: (n: number) => Buffer | Promise<Buffer>, open: (start: number) => import('stream').Readable, close?: () => Promise<void> }>} describe
  * @returns {Promise<{ name: string, size: number, sha256: string, resumedFrom: number }>}
  */
 async function offerAndSend (socket, {
@@ -696,8 +717,25 @@ async function offerAndSend (socket, {
     // nothing and cannot half-open a file.
     if (signal && signal.aborted) throw abortError(0, signal.reason)
 
-    const source = await describe()
+    // Hashing a large file takes long enough for the receiver to give up
+    // or go away, and a close that comes while no one is listening is never
+    // heard again: the offer went into a dead socket, and the sender waited
+    // out acceptTimeout for its answer.
+    const watch = watchForLoss(socket)
+    const canceled = () => Boolean(signal && signal.aborted)
+    let source
     try {
+      source = await describe(() => canceled() || watch.lost())
+    } catch (err) {
+      if (err !== STOPPED) throw err
+      if (signal && signal.aborted) throw abortError(0, signal.reason)
+      throw watch.error()
+    } finally {
+      // From here to offerSource's own listeners nothing is awaited.
+      watch.stop()
+    }
+    try {
+      if (!canceled() && watch.lost()) throw watch.error()
       return await offerSource(socket, channel, source, {
         caps, onCheckpoint, onAccepted, chunkSize, signal, onProgress, pending, acceptTimeout, resultTimeout
       }, (handler) => { onInbound = handler })
@@ -709,6 +747,35 @@ async function offerAndSend (socket, {
     // Every frame this side will send has been sealed, or never will be
     // (Q-18). Covers the refusals above as well as the transfer.
     channel.wipe()
+  }
+}
+
+/**
+ * Whether the connection has closed, from now until `stop`.
+ * @param {any} socket
+ */
+function watchForLoss (socket) {
+  let lost = Boolean(socket.destroyed)
+  /** @type {Error | undefined} */
+  let cause
+  const onLost = (/** @type {Error | undefined} */ err) => {
+    lost = true
+    cause = cause || err
+  }
+  const events = ['error', 'end', 'close']
+  for (const event of events) socket.on(event, onLost)
+  return {
+    lost: () => lost,
+    stop: () => { for (const event of events) socket.removeListener(event, onLost) },
+    error () {
+      const err = new TransferError(
+        'ERR_CONNECTION',
+        'the receiver disconnected before it was made the offer; no file bytes were sent',
+        { bytes: 0, phase: 'offer' }
+      )
+      if (cause instanceof Error) err.cause = cause
+      return err
+    }
   }
 }
 
@@ -761,6 +828,9 @@ async function offerSource (socket, channel, source, {
     let onDrain = null
     /** @type {'offer' | 'prefix' | 'send' | 'result'} */
     let phase = 'offer'
+    // Whether PREFIX has gone out. Its digest may take a read to find, and
+    // an answer that comes first is an answer to nothing.
+    let prefixSent = false
     // One timer, for whichever wait we are in: the offer's answer, then
     // the RESULT. Never both, because the phases do not overlap.
     /** @type {NodeJS.Timeout | null} */
@@ -858,6 +928,9 @@ async function offerSource (socket, channel, source, {
       // did not and it has discarded it. Nothing else -- in particular not
       // a different non-zero offset, which would be a prefix nobody checked.
       if (phase === 'prefix') {
+        if (!prefixSent) {
+          throw new TransferError('ERR_PROTOCOL', 'the receiver answered its prefix check before it was sent the prefix')
+        }
         if (resumeFrom !== resumedFrom && resumeFrom !== 0) {
           throw new TransferError(
             'ERR_PROTOCOL',
@@ -901,8 +974,14 @@ async function offerSource (socket, channel, source, {
           `the receiver has not answered its prefix check after ${acceptTimeout}ms; no file bytes were sent`,
           { bytes: 0, size, phase: 'prefix' }
         ))
-        const digest = /** @type {(n: number) => Buffer} */ (source.prefixDigest)(resumeFrom)
-        socket.write(channel.seal(TYPE_PREFIX, prefixBody({ sha256: digest.toString('hex') })))
+        const sendPrefix = (/** @type {Buffer} */ digest) => {
+          if (settled) return
+          prefixSent = true
+          socket.write(channel.seal(TYPE_PREFIX, prefixBody({ sha256: digest.toString('hex') })))
+        }
+        const digest = source.prefixDigest(resumeFrom)
+        if (Buffer.isBuffer(digest)) sendPrefix(digest)
+        else digest.then(sendPrefix).catch(fail)
         return
       }
       beginSend(0)
