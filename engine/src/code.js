@@ -1,6 +1,6 @@
 'use strict'
 
-const crypto = require('crypto')
+const { runtime } = require('./runtime')
 const { WORDS, INDEX } = require('./wordlist')
 
 // The drop code: five words, and a QR encoding of the same payload.
@@ -94,7 +94,7 @@ const SECRET_ENTROPY_BITS = SECRET_WORDS * Math.log2(WORDS.length)
 function generateCode () {
   const words = []
   for (let i = 0; i < WORD_COUNT; i++) {
-    words.push(WORDS[crypto.randomInt(WORDS.length)])
+    words.push(WORDS[runtime.randomInt(WORDS.length)])
   }
   return words.join(SEPARATOR)
 }

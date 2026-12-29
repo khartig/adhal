@@ -7,6 +7,7 @@ const { DEFAULT_MAX_FRAME_SIZE } = require('./frame')
 const { Channel, maxChunkSize } = require('./channel')
 const { TransferError, abortError } = require('./errors')
 const { displayName, safeWriteName } = require('./names')
+const { runtime } = require('./runtime')
 const {
   cancelBody,
   decodeCancelReason,
@@ -219,7 +220,7 @@ function hashFile (filePath) {
  */
 function hashFileWithPrefixes (source, size) {
   return new Promise((resolve, reject) => {
-    const hash = crypto.createHash('sha256')
+    const hash = runtime.createPrefixHash()
     /** @type {Buffer[]} */
     const prefixes = []
     let position = 0
@@ -231,7 +232,7 @@ function hashFileWithPrefixes (source, size) {
     }
     const stream = typeof source === 'string'
       ? fs.createReadStream(source)
-      : source.createReadStream({ start: 0, end: /** @type {number} */ (size) - 1, autoClose: false })
+      : runtime.readRange(source, { start: 0, end: /** @type {number} */ (size) - 1 })
     stream.on('data', (/** @type {Buffer} */ chunk) => {
       let offset = 0
       while (offset < chunk.length) {
@@ -587,7 +588,7 @@ async function sendFile (socket, filePath, options = /** @type {any} */ ({})) {
         //
         // `start` is the receiver's resumeFrom: a resumed transfer reads the
         // file from there, and the bytes before it are never read again.
-        open: (start) => handle.createReadStream({ highWaterMark: chunkSize, start, end: size - 1, autoClose: false }),
+        open: (start) => runtime.readRange(handle, { highWaterMark: chunkSize, start, end: size - 1 }),
         close: () => handle.close()
       }
     } catch (err) {
@@ -1403,15 +1404,17 @@ async function publish (partPath, outputPath, { replace = false }) {
  * held, means the open went somewhere other than the output directory.
  * File ids are compared as bigints, because NTFS file ids are 64-bit and a
  * Number would round two of them into one. A path that has vanished is
- * not the file either.
+ * not the file either. A runtime that has only rounded ids to offer throws
+ * instead (./runtime.js), since "became a link" would be the wrong reason.
  * @param {fs.promises.FileHandle} handle
  * @param {string} filePath
  */
 async function heldAtPath (handle, filePath) {
   try {
-    const [held, there] = await Promise.all([handle.stat({ bigint: true }), fs.promises.lstat(filePath, { bigint: true })])
+    const [held, there] = await runtime.heldAndThere(handle, filePath)
     return there.isFile() && held.ino === there.ino && held.dev === there.dev
-  } catch {
+  } catch (err) {
+    if (err.code === 'ERR_INEXACT_FILE_ID') throw err
     return false
   }
 }
@@ -1447,7 +1450,7 @@ async function heldAtPath (handle, filePath) {
  * @returns {Promise<{ stream: fs.WriteStream, partPath: string, handle: fs.promises.FileHandle }>}
  */
 async function openPartial (outputPath) {
-  if (!fs.constants.O_NOFOLLOW) return openPartialUnpredictably(outputPath)
+  if (!runtime.noFollowFlag(fs.constants)) return openPartialUnpredictably(outputPath)
   for (let n = 0; n <= MAX_SUFFIX_ATTEMPTS; n++) {
     const partPath = n === 0 ? `${outputPath}.part` : `${outputPath}.part.${n}`
     try {
@@ -1463,14 +1466,16 @@ async function openPartial (outputPath) {
       if (err.code === 'EEXIST') continue
       throw err
     }
-    if (!(await heldAtPath(handle, partPath))) {
+    try {
+      if (!(await heldAtPath(handle, partPath))) throw partialSwapped(partPath)
+    } catch (err) {
       await handle.close().catch(() => {})
-      throw partialSwapped(partPath)
+      throw err
     }
     // The handle's own stream, not `createWriteStream(path)`: reopening
     // by path would discard the exclusive open we just won and race the
     // symlink back in. Closing the stream closes the handle.
-    return { stream: handle.createWriteStream(), partPath, handle }
+    return { stream: runtime.writeFrom(handle, 0), partPath, handle }
   }
   throw noPartialName(outputPath)
 }
@@ -1528,7 +1533,7 @@ async function openPartialUnpredictably (outputPath) {
   try {
     const partPath = await namePartial(randomPath, outputPath)
     if (!(await heldAtPath(handle, partPath))) throw partialSwapped(partPath)
-    return { stream: handle.createWriteStream(), partPath, handle }
+    return { stream: runtime.writeFrom(handle, 0), partPath, handle }
   } catch (err) {
     await handle.close().catch(() => {})
     await fs.promises.unlink(randomPath).catch(() => {})
@@ -1620,11 +1625,11 @@ async function namePartial (randomPath, outputPath) {
  *
  * @param {string} outputPath
  * @param {number} size the offer's declared size
- * @returns {Promise<{ handle: fs.promises.FileHandle, partPath: string, length: number, hash: crypto.Hash } | null>}
+ * @returns {Promise<{ handle: fs.promises.FileHandle, partPath: string, length: number, hash: import('./runtime').PrefixHash } | null>}
  */
 async function reopenPartial (outputPath, size) {
   const partPath = `${outputPath}.part`
-  const noFollow = fs.constants.O_NOFOLLOW || 0
+  const noFollow = runtime.noFollowFlag(fs.constants)
   let handle
   try {
     if (!noFollow && (await fs.promises.lstat(partPath)).isSymbolicLink()) return null
@@ -1643,7 +1648,7 @@ async function reopenPartial (outputPath, size) {
       return null
     }
     const length = stat.size === size ? size : stat.size - (stat.size % PREFIX_BOUNDARY)
-    const hash = crypto.createHash('sha256')
+    const hash = runtime.createPrefixHash()
     const buffer = Buffer.allocUnsafe(PREFIX_BOUNDARY)
     let position = 0
     while (position < length) {
@@ -1849,7 +1854,7 @@ function receiveFile (socket, outputDir, {
     let manifest = null
     /** @type {fs.WriteStream | null} */
     let writeStream = null
-    /** @type {crypto.Hash | null} */
+    /** @type {crypto.Hash | import('./runtime').PrefixHash | null} */
     let hash = null
     let received = 0
     let declaredName = ''
@@ -2263,7 +2268,7 @@ function receiveFile (socket, outputDir, {
       await handle.truncate(from)
       if (from === 0) hash = crypto.createHash('sha256')
       resumeFrom = from
-      attachWriteStream(handle.createWriteStream({ start: from }))
+      attachWriteStream(runtime.writeFrom(handle, from))
     }
 
     // The offer's final answer: ACCEPT{from}, with everything that follows
@@ -2307,7 +2312,7 @@ function receiveFile (socket, outputDir, {
       awaitingPrefix = false
       // Our work from here, not the sender's stall.
       armStall(0, '')
-      const ours = /** @type {crypto.Hash} */ (hash).copy().digest()
+      const ours = /** @type {import('./runtime').PrefixHash} */ (hash).copy().digest()
       commit(crypto.timingSafeEqual(ours, theirs) ? resumeFrom : 0)
     }
 
@@ -2463,7 +2468,11 @@ function receiveFile (socket, outputDir, {
       // unbounded -- the one direction of backpressure the code did not
       // implement. Pausing the socket is what turns "the disk is behind"
       // into "the network slows down" instead of "the process grows".
-      if (!writeStream.write(body) && typeof socket.pause === 'function') socket.pause()
+      //
+      // An empty chunk is legal and writes nothing. It is not passed on,
+      // because under Bare it would never leave the stream's queue, and
+      // the end() after it would never finish (./runtime.js).
+      if (body.length > 0 && !writeStream.write(body) && typeof socket.pause === 'function') socket.pause()
       progress.emit(received)
       armStall(progressTimeout, 'stopped sending')
 
@@ -2535,10 +2544,9 @@ function receiveFile (socket, outputDir, {
       }
 
       if (sink) {
-        // Flushed, not ended: a write's callback runs once it and every
-        // write before it have gone, so RESULT{ok} never confirms bytes
-        // still sitting in the sink's buffer.
-        sink.write(Buffer.alloc(0), (/** @type {any} */ err) => {
+        // Flushed, not ended, so RESULT{ok} never confirms bytes still
+        // sitting in the sink's buffer.
+        runtime.whenFlushed(sink, (err) => {
           if (err) refuse(err)
           else confirm(null, null)
         })

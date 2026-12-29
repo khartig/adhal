@@ -51,7 +51,8 @@ const TARGETS = {
   'engine/src/attempts.js': ['attempts', 'pake-handshake'],
   'engine/src/message.js': ['result', 'manifest', 'stream', 'accept-gate', 'property', 'fuzz'],
   'engine/src/names.js': ['manifest', 'hardening', 'property', 'fuzz'],
-  'engine/src/transfer.js': ['accept-gate', 'resume', 'stream', 'result', 'hardening', 'sealed-transfer', 'cancel', 'manifest', 'property', 'state-machine']
+  'engine/src/transfer.js': ['accept-gate', 'resume', 'stream', 'result', 'hardening', 'sealed-transfer', 'cancel', 'manifest', 'property', 'state-machine'],
+  'engine/src/runtime.js': ['bare-runtime', 'resume', 'hardening', 'code']
 }
 
 const SEEDS = { ADHAL_FUZZ_SEED: '5eed0001', ADHAL_PROPERTY_SEED: '5eed0002' }
