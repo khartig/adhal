@@ -1,0 +1,13 @@
+{
+  "name": "adhal-windows-probe",
+  "private": true,
+  "scripts": { "probe": "bare probe.js" },
+  "dependencies": {
+    "@ad-hal/engine": "file:../engine",
+    "bare": "1.40.2",
+    "bare-fs": "4.10.0",
+    "bare-node-runtime": "1.5.6",
+    "hyperdht": "6.36.0"
+  },
+  "overrides": { "bare-fs": "$bare-fs" }
+}
