@@ -19,7 +19,8 @@
 //   - A write stream has no `bytesWritten`, which CHECKPOINT reports.
 //   - `O_NOFOLLOW` is not among the constants, though open() honors it.
 //   - lstat takes no options, and file ids are always Numbers.
-//   - A hash has no copy(), and crypto has no randomInt.
+//   - A hash has no copy(), and crypto has no randomInt. A sender therefore
+//     cannot record its prefix digests, and reads a prefix again if asked.
 //   - An empty write queued behind another is never taken off the queue
 //     (streamx 2.28.1), so its callback never runs.
 //
@@ -31,20 +32,21 @@
 const fs = require('fs')
 const crypto = require('crypto')
 const { Readable, Writable } = require('stream')
-const { sha256 } = require('@noble/hashes/sha2.js')
 
 /**
  * @typedef {{
  *   update: (data: Buffer) => any,
  *   copy: () => PrefixHash,
  *   digest: { (): Buffer, (encoding: 'hex'): string }
- * }} PrefixHash a SHA-256 whose running state can be copied
+ * }} PrefixHash a SHA-256 whose running state can be copied. Under Bare,
+ *   only once
  *
  * @typedef {{
  *   noFollowFlag: (constants: Record<string, any>) => number,
  *   heldAndThere: (handle: fs.promises.FileHandle, filePath: string) => Promise<[any, any]>,
  *   readRange: (handle: fs.promises.FileHandle, range: { start: number, end: number, highWaterMark?: number }) => Readable,
  *   writeFrom: (handle: fs.promises.FileHandle, start: number) => fs.WriteStream,
+ *   recordsPrefixes: boolean,
  *   createPrefixHash: () => PrefixHash,
  *   randomInt: (max: number) => number,
  *   whenFlushed: (stream: NodeJS.WritableStream, cb: (err?: Error | null) => void) => void
@@ -55,6 +57,9 @@ const { sha256 } = require('@noble/hashes/sha2.js')
  *                     ids that are safe to compare
  *   readRange         bytes `start` to `end` inclusive; leaves the handle open
  *   writeFrom         writes from `start`; closes the handle when it closes
+ *   recordsPrefixes   whether a sender can take the digest of every prefix on
+ *                     its one pass over the file. If not, it reads a prefix
+ *                     again when a resume asks for it
  *   whenFlushed       calls back once every write so far has been taken
  */
 
@@ -65,6 +70,7 @@ const nodeRuntime = {
     Promise.all([handle.stat({ bigint: true }), fs.promises.lstat(filePath, { bigint: true })]),
   readRange: (handle, range) => handle.createReadStream({ ...range, autoClose: false }),
   writeFrom: (handle, start) => start === 0 ? handle.createWriteStream() : handle.createWriteStream({ start }),
+  recordsPrefixes: true,
   createPrefixHash: () => /** @type {any} */ (crypto.createHash('sha256')),
   randomInt: (max) => crypto.randomInt(max),
   // A write's callback runs once it and every write before it have gone.
@@ -183,25 +189,29 @@ class PositionWriter extends Writable {
   }
 }
 
-// @noble/hashes, which the engine already ships, because its state can be
-// copied. It is slower than bare-crypto's (54 MiB/s against 2,300 on an
-// Apple silicon Mac, 2026-12-28), so only what needs a copy uses it: the
-// sender's one pass over its file, and a receiver re-hashing a partial.
-/**
- * @param {any} state
- * @returns {PrefixHash}
- */
-function nobleHash (state) {
+// Bare's native hash cannot copy its state, so this is two of them fed the
+// same bytes: a copy hands over the second. One copy is all a receiver
+// needs, to check a partial and then carry on from it. It used to be
+// @noble/hashes, which copies freely and ran at 54 MiB/s under Bare on an
+// Apple silicon Mac against the native hash's 2,300 (2026-12-28).
+/** @returns {PrefixHash} */
+function pairedHash () {
+  const hash = crypto.createHash('sha256')
+  /** @type {crypto.Hash | null} */
+  let spare = crypto.createHash('sha256')
   return {
     update (data) {
-      state.update(data)
+      hash.update(data)
+      if (spare) spare.update(data)
       return this
     },
-    copy: () => nobleHash(state.clone()),
-    digest: /** @type {any} */ ((/** @type {'hex' | undefined} */ encoding) => {
-      const out = Buffer.from(state.digest())
-      return encoding ? out.toString(encoding) : out
-    })
+    copy () {
+      if (!spare) throw new Error('this hash can be copied only once')
+      const copied = spare
+      spare = null
+      return /** @type {any} */ (copied)
+    },
+    digest: /** @type {any} */ ((/** @type {any} */ encoding) => hash.digest(encoding))
   }
 }
 
@@ -215,25 +225,32 @@ function bareRuntime (platform, arch) {
     noFollowFlag: (constants) => constants.O_NOFOLLOW || noFollowValue(platform, arch),
     // A Number past 2^53 stands for several file ids, so two files could
     // compare as one, and this comparison is what tells a planted link
-    // from our own file. Refused rather than guessed at. APFS and ext4 ids
-    // are far below that. An NTFS id carries a count of how often its slot
-    // has been reused and passes 2^53 at about 32, so on Windows some files
-    // are refused and others not, until bare-fs gives exact ids.
+    // from our own file. A bare-fs that gives bigint ids is asked for
+    // them. One that does not ignores the option on a handle, but would
+    // take it for a callback on lstat, so the handle is asked first. With
+    // rounded ids, one past 2^53 is refused rather than guessed at: NTFS
+    // ids pass that once their slot on the disk has been reused about 32
+    // times.
     async heldAndThere (handle, filePath) {
-      const stats = await Promise.all([handle.stat(), fs.promises.lstat(filePath)])
-      for (const { ino, dev } of stats) {
-        if (!Number.isSafeInteger(ino) || !Number.isSafeInteger(dev)) {
-          throw Object.assign(
-            new Error('this runtime cannot tell files on this filesystem apart: it rounds their ids'),
-            { code: 'ERR_INEXACT_FILE_ID' }
-          )
+      const held = await handle.stat({ bigint: true })
+      const exact = typeof held.ino === 'bigint'
+      const there = await (exact ? fs.promises.lstat(filePath, { bigint: true }) : fs.promises.lstat(filePath))
+      if (!exact) {
+        for (const { ino, dev } of [held, there]) {
+          if (!Number.isSafeInteger(ino) || !Number.isSafeInteger(dev)) {
+            throw Object.assign(
+              new Error('this runtime cannot tell files on this filesystem apart: it rounds their ids'),
+              { code: 'ERR_INEXACT_FILE_ID' }
+            )
+          }
         }
       }
-      return stats
+      return [held, there]
     },
     readRange: (handle, range) => new RangeReader(handle, range),
     writeFrom: (handle, start) => /** @type {any} */ (new PositionWriter(handle, start)),
-    createPrefixHash: () => nobleHash(sha256.create()),
+    recordsPrefixes: false,
+    createPrefixHash: pairedHash,
     // Rejection sampling, as crypto.randomInt does it: values past the
     // last whole multiple of `max` are drawn again, so none is likelier.
     randomInt (max) {

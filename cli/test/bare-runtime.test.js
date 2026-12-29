@@ -18,7 +18,7 @@ const fs = require('node:fs')
 const crypto = require('node:crypto')
 const { Readable, Writable } = require('node:stream')
 
-const { PREFIX_BOUNDARY, TYPE_MANIFEST, TYPE_CHUNK } = require('@ad-hal/engine')
+const { PREFIX_BOUNDARY, TYPE_MANIFEST, TYPE_CHUNK, TYPE_ACCEPT, TYPE_PREFIX, acceptBody } = require('@ad-hal/engine')
 const { sendFile, sendStream, receiveFile, runtime } = require('../test-helpers/bare-engine')
 const { bareRuntime } = require('../../engine/src/runtime.js')
 const { duplexPair } = require('../test-helpers/duplex-pair')
@@ -110,6 +110,16 @@ test('file ids too large to compare exactly are refused, and the reason says so'
   t.after(() => handle.close())
   const rounded = /** @type {any} */ ({ stat: async () => ({ ino: 2 ** 53, dev: 1 }) })
   await assert.rejects(runtime.heldAndThere(rounded, f.sourcePath), { code: 'ERR_INEXACT_FILE_ID' })
+})
+
+test('exact file ids are used where the runtime has them', async (t) => {
+  const f = await fixture(t, 10)
+  const handle = await fs.promises.open(f.sourcePath, 'r')
+  t.after(() => handle.close())
+  const [held, there] = await runtime.heldAndThere(handle, f.sourcePath)
+  assert.equal(typeof held.ino, 'bigint')
+  assert.equal(typeof there.ino, 'bigint')
+  assert.equal(held.ino, there.ino)
 })
 
 test('an empty CHUNK does not strand the receive', { skip: INEXACT }, async (t) => {
@@ -207,6 +217,52 @@ test('the copyable hash agrees with SHA-256, before and after a copy', () => {
   assert.equal(hash.copy().digest('hex'), sha(body.subarray(0, 70001)))
   hash.update(body.subarray(70001))
   assertSameBytes(hash.digest(), Buffer.from(sha(body), 'hex'))
+})
+
+test('the copyable hash gives its one copy, and carries on', () => {
+  const hash = runtime.createPrefixHash()
+  hash.update(Buffer.from('a'))
+  hash.copy()
+  assert.throws(() => hash.copy(), /only once/)
+  hash.update(Buffer.from('b'))
+  assert.equal(hash.digest('hex'), sha(Buffer.from('ab')))
+})
+
+// The sender's side of a resume, with the receiver scripted. `during` runs
+// while the sender is reading the prefix again.
+/** @param {any} t @param {(o: { peer: any, tx: any, abort: AbortController }) => void} [during] */
+async function resumeAgainst (t, during) {
+  const f = await fixture(t, 3 * MiB)
+  const [peer, socket] = duplexPair()
+  const keys = channelKeys()
+  const abort = new AbortController()
+  const tx = sealedPeer(peer, keys.receiver)
+  const sending = sendFile(socket, f.sourcePath, { ...keys.sender, caps: RESUME, signal: abort.signal })
+  sending.catch(() => {})
+  while (tx.received.length === 0) await new Promise((resolve) => setImmediate(resolve))
+  tx.send(TYPE_ACCEPT, acceptBody({ resumeFrom: 2 * MiB }))
+  if (during) during({ peer, tx, abort })
+  return { f, tx, peer, sending }
+}
+
+test('a prefix the sender did not record is read again, and is the right one', async (t) => {
+  assert.equal(runtime.recordsPrefixes, false)
+  const { f, tx, peer, sending } = await resumeAgainst(t)
+  while (tx.received.length === 1) await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(tx.received[1].type, TYPE_PREFIX)
+  assert.equal(JSON.parse(tx.received[1].body.toString()).sha256, sha(f.body.subarray(0, 2 * MiB)))
+  peer.destroy()
+  await assert.rejects(sending, { code: 'ERR_CONNECTION' })
+})
+
+test('while the prefix is read again, an early answer, a close, and a cancel each end the send', async (t) => {
+  const early = await resumeAgainst(t, ({ tx }) => tx.send(TYPE_ACCEPT, acceptBody({ resumeFrom: 2 * MiB })))
+  await assert.rejects(early.sending, { code: 'ERR_PROTOCOL' })
+  assert.ok(!early.tx.received.some((/** @type {any} */ m) => m.type === TYPE_CHUNK || m.type === TYPE_PREFIX))
+  const closed = await resumeAgainst(t, ({ peer }) => peer.destroy())
+  await assert.rejects(closed.sending, { code: 'ERR_CONNECTION', phase: 'prefix' })
+  const canceled = await resumeAgainst(t, ({ abort }) => abort.abort())
+  await assert.rejects(canceled.sending, { code: 'ABORT_ERR' })
 })
 
 test('randomInt draws again past the last whole multiple, and stays in range', (t) => {
