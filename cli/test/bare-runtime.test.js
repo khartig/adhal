@@ -28,9 +28,11 @@ const { assertSameBytes } = require('../test-helpers/bytes')
 
 const MiB = 1024 * 1024
 const RESUME = ['resume']
-// NTFS file ids do not fit a Number, and there the code for Bare refuses
-// to receive into a directory. That refusal has its own test below.
-const INEXACT = process.platform === 'win32' ? 'file ids here do not fit a Number, so the code for Bare refuses to write' : false
+// Some NTFS file ids do not fit a Number, and for those the code for Bare
+// refuses to receive into a directory. Which files is up to the disk, so
+// these tests would pass or fail by chance on Windows. The refusal has its
+// own test below.
+const INEXACT = process.platform === 'win32' ? 'some file ids here do not fit a Number, and the code for Bare refuses to write those files' : false
 
 const sha = (/** @type {Buffer} */ b) => crypto.createHash('sha256').update(b).digest('hex')
 

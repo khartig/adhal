@@ -35,8 +35,17 @@ The reference callers are the CLI's
 and
 [`swarm-receive.js`](https://github.com/khartig/adhal/blob/main/cli/src/swarm-receive.js).
 
-Node.js ≥ 24, on macOS, Linux, or Windows (x64). Adhal is not
-anonymous; the
+Node.js ≥ 24, on macOS, Linux, or Windows (x64).
+
+From 0.2.3 the engine also runs under Bare, the runtime of Pear apps, on
+macOS and Linux. The application has to map Node's module names. Windows
+is not supported under Bare yet: saving a received file to a folder can
+fail there, for some files and not others. Under Node, which the
+command-line tools use, Windows is not affected. The setup and the reason
+are in
+[Under Bare](https://github.com/khartig/adhal/blob/main/docs/ARCHITECTURE.md#under-bare).
+
+Adhal is not anonymous; the
 [threat model](https://github.com/khartig/adhal/blob/main/docs/THREAT-MODEL.md)
 says what is and is not claimed.
 

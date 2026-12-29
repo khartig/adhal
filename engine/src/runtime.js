@@ -216,8 +216,9 @@ function bareRuntime (platform, arch) {
     // A Number past 2^53 stands for several file ids, so two files could
     // compare as one, and this comparison is what tells a planted link
     // from our own file. Refused rather than guessed at. APFS and ext4 ids
-    // are far below that; NTFS ids are not, so Windows under Bare needs
-    // exact ids from bare-fs first.
+    // are far below that. An NTFS id carries a count of how often its slot
+    // has been reused and passes 2^53 at about 32, so on Windows some files
+    // are refused and others not, until bare-fs gives exact ids.
     async heldAndThere (handle, filePath) {
       const stats = await Promise.all([handle.stat(), fs.promises.lstat(filePath)])
       for (const { ino, dev } of stats) {

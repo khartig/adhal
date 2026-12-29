@@ -407,13 +407,13 @@ The order from here:
    are `docs/releases/0.2.0.md`.
 6. **Done: 0.2.1**, the first release that supports Windows. Its notes
    are `docs/releases/0.2.1.md`.
-7. **Now: 0.2.2**, a fix for how a cancel mid-transfer is reported. Its
-   notes are `docs/releases/0.2.2.md`. After it, the macOS and Linux
-   desktop app, next in this stage's order.
-8. **The engine under Bare**, which the desktop app's worker needs. The
-   code is written (2026-12-28), and not yet released. What was run, and
-   what is still open, is in [`ARCHITECTURE.md`](ARCHITECTURE.md), Under
-   Bare.
+7. **Done: 0.2.2**, a fix for how a cancel mid-transfer is reported. Its
+   notes are `docs/releases/0.2.2.md`.
+8. **Now: 0.2.3**, the engine under Bare, which the desktop app's worker
+   needs. Its notes are `docs/releases/0.2.3.md`. What was run, and what
+   is still open, is in [`ARCHITECTURE.md`](ARCHITECTURE.md), Under Bare.
+   After it, the macOS and Linux desktop app, macOS first, in a
+   repository of its own.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
 key (§3).

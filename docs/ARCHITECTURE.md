@@ -292,15 +292,25 @@ So **do not call `createReadStream` or `createWriteStream` on a
 Run under Bare 1.40.2 on macOS (Apple silicon) on 2026-12-28: drops of
 12 MiB from Bare to Bare, Bare to Node, and Node to Bare, fresh and
 resumed, over a DHT testnet and over LAN discovery on one machine, each
-file compared byte for byte. The `O_NOFOLLOW` values were checked under
-Bare on macOS arm64 and on Linux x64 and arm64.
+file compared byte for byte. The same drops, over a DHT testnet only,
+passed in Linux containers on that Mac, arm64 and x64 (x64 emulated). The
+`O_NOFOLLOW` values were checked under Bare on all three.
 
 Known limits:
 
-- **Receiving on Windows under Bare is refused** (`ERR_INEXACT_FILE_ID`)
-  where file ids do not fit a Number, which is usual on NTFS. `bare-fs`
-  rounds them, and the check that catches a swapped partial compares them.
-  Untested on Windows itself.
+- **Windows is not supported under Bare yet.** Saving a received file to
+  a folder can fail with `ERR_INEXACT_FILE_ID`, for some files and not
+  others. Before writing, the engine compares file ids to check that the
+  file it opened is still the one at that path, and not a link someone
+  swapped in. `bare-fs` gives ids as Numbers, which are exact only up to
+  2^53. Past that, two files can appear to have the same id, so the engine
+  refuses rather than trust the comparison. An NTFS id includes a count of
+  how often its slot on the disk has been reused, and passes 2^53 at about
+  32 reuses, so a well-used disk should hit this more than a new one.
+  Sending, and receiving into a stream, do not use this check. Node gives
+  exact ids, so the CLI on Windows is not affected. The fix is exact ids
+  from `bare-fs`. This comes from reading the code and the NTFS id format;
+  nothing has been run under Bare on Windows.
 - **Hashing before a send is slower:** 54 MiB/s, against 2,300 for
   Bare's native hash, which cannot copy its state for the prefix digests.
   Receiving a fresh file uses the native hash.
