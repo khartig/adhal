@@ -37,6 +37,7 @@ the protocol lives in one place.
 | `message.js` | The type tags, and the encoding and decoding of every message body |
 | `channel.js` | The AEAD channel: seals and opens every frame after the handshake |
 | `transfer.js` | `sendFile`, `sendStream`, and `receiveFile`: the offer, the accept gate, chunks, resume, verification, and publishing |
+| `runtime.js` | The few calls that differ between Node and Bare, behind one interface (see [Under Bare](#under-bare)) |
 | `names.js` | Peer-supplied names, for the terminal and for the filesystem |
 | `errors.js` | `TransferError` and its codes |
 
@@ -260,6 +261,52 @@ measured, not estimated (PROTOCOL §8.2): about one chunk when the receiver
 cancels, and several times that when the sender does, because the
 sender's CANCEL queues behind whatever the kernel already buffered.
 
+## Under Bare
+
+Bare is Holepunch's JavaScript runtime, and what a Pear app's worker runs
+in. The engine runs there as it is published, with no `bare-*` dependency
+of its own. The host supplies Node's names:
+
+```js
+require('bare-node-runtime/global')
+
+const engine = require('@ad-hal/engine', {
+  with: { imports: 'bare-node-runtime/imports' }
+})
+```
+
+Write that `with` clause out in the call. Built up in a variable, it was
+not applied.
+
+`runtime.js` covers what Bare's stand-ins do differently, and its header
+lists each one. On Node it makes the builtin calls it replaced. Two of the
+differences were silent. `bare-fs`'s write stream ignores `start`, so a
+resumed drop wrote over its own prefix and then reported the corrupt file
+as verified. Closing one of its streams leaves the handle with a stale
+descriptor number, which a second close then takes from another file.
+
+So **do not call `createReadStream` or `createWriteStream` on a
+`FileHandle` in the engine.** Use `runtime.readRange` and
+`runtime.writeFrom`. `bare-runtime.test.js` fails if a call slips past.
+
+Run under Bare 1.40.2 on macOS (Apple silicon) on 2026-12-28: drops of
+12 MiB from Bare to Bare, Bare to Node, and Node to Bare, fresh and
+resumed, over a DHT testnet and over LAN discovery on one machine, each
+file compared byte for byte. The `O_NOFOLLOW` values were checked under
+Bare on macOS arm64 and on Linux x64 and arm64.
+
+Known limits:
+
+- **Receiving on Windows under Bare is refused** (`ERR_INEXACT_FILE_ID`)
+  where file ids do not fit a Number, which is usual on NTFS. `bare-fs`
+  rounds them, and the check that catches a swapped partial compares them.
+  Untested on Windows itself.
+- **Hashing before a send is slower:** 54 MiB/s, against 2,300 for
+  Bare's native hash, which cannot copy its state for the prefix digests.
+  Receiving a fresh file uses the native hash.
+- **CI does not run Bare.** It runs the code for Bare on Node.
+- Not tried: two machines, the public DHT, a relay, and a packaged app.
+
 ## Names: `names.js`
 
 A manifest's name reaches two sinks, and `names.js` owns both, so that
@@ -336,6 +383,7 @@ does not count them as tests:
 | `interrupt.js` | A real Ctrl-C to a child process, Windows included |
 | `at-bar-preload.js` | A terminal, and a Ctrl-C or a second-peer warning while the progress bar is up, in a spawned CLI, loaded with `node --require` |
 | `tiers.js` | The `slow` marker |
+| `bare-engine.js` | `transfer.js` with the code it uses under Bare, over Node's files |
 | `relay.js` | A blind-relay server on a testnet, optionally one that alters what it relays, speaks on both legs itself, or cuts a pairing past a byte cap; a peer whose hole punch always fails; and a raw stream through the relay with no Noise on it (THREAT-MODEL §8, gate 1) |
 | `fail-punch-preload.js` | The same punch failure in a spawned CLI, loaded with `node --require` |
 | `token-spy-preload.js` | Records every relay token blind-relay's `token()` makes in a spawned CLI, and what it was given (THREAT-MODEL §8, gate 3) |
