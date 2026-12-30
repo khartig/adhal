@@ -113,7 +113,7 @@ case for using it.
 | Resume | Not known to | Yes | Yes (BLAKE3) | Yes: the prefix is proven by the sender before it is resumed (W11) |
 | Approval gate | Yes: the receiver confirms before a file is written | Yes | Yes, plus trusted auto-accept | Yes: in the engine (W11), and a prompt in the CLI (W15c) |
 | Platforms | CLI wherever Python runs; Go and Rust implementations, and apps built on them | Windows / macOS / Linux / Android | Windows / macOS / Linux / Android / CLI / web | CLI on macOS and Linux, and on Windows from 0.2.1 |
-| Version / traction | MIT, long established and widely used; version and stars not checked | v1.0.14, ~1 star, MIT | v0.7.1, ~9.6k stars, AGPL-3.0 | 0.2.3 |
+| Version / traction | MIT, long established and widely used; version and stars not checked | v1.0.14, ~1 star, MIT | v0.7.1, ~9.6k stars, AGPL-3.0 | 0.2.4 |
 
 The magic-wormhole column is general knowledge, like its profile below,
 not a README read.

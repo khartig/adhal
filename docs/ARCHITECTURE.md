@@ -310,8 +310,13 @@ Known limits:
   32 reuses, so a well-used disk should hit this more than a new one.
   Sending, and receiving into a stream, do not use this check. Node gives
   exact ids, so the CLI on Windows is not affected. The fix is exact ids
-  from `bare-fs`. This comes from reading the code and the NTFS id format;
-  nothing has been run under Bare on Windows.
+  from `bare-fs`. On 2026-12-29, `windows-probe` ran on one Windows laptop
+  (x64, Bare 1.40.2). With the published `bare-fs`, 419 of 500 new files had
+  ids past 2^53, and two of three drops were refused. With a `bare-fs`
+  patched to give bigint ids, `lstat` gave the same ids as Node for 4904
+  existing files, 277 of which a Number would have rounded. All three drops
+  passed in each of three runs, but none of the 500 new files checked in
+  each run had an id past 2^53, so a drop onto a large id is not yet shown.
 - **A resumed send reads the skipped part again,** to hash it. Bare's
   native hash cannot copy its state, so the digests of the prefixes cannot
   be recorded on the first pass, as they are on Node. The receiver waits
