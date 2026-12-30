@@ -38,8 +38,11 @@ npm install
 ## 2. With the patched bare-fs
 
 This needs the `bigint-stats` change in a `bare-fs` checkout next to this
-repository, built for this machine. Building needs CMake, LLVM and the Visual
-Studio Build Tools (not yet tried on Windows).
+repository, built on this machine. The change is partly in C, and a git
+checkout has no compiled files, so applying the patch is not enough. The build
+needs the Visual Studio Build Tools with the "Desktop development with C++"
+workload, for its headers and libraries. `bare-make` brings CMake, Ninja, and
+Clang itself.
 
 ```powershell
 cd ..\..\bare-fs
@@ -47,7 +50,15 @@ npm install
 npx bare-make@2.2.0 generate
 npx bare-make@2.2.0 build
 npx bare-make@2.2.0 install
+dir prebuilds\win32-x64
+```
+
+The last command must list `bare-fs.bare`. Without that file the probe stops
+with `ADDON_NOT_FOUND`. Then:
+
+```powershell
 cd ..\adhal\windows-probe
+Remove-Item -Recurse -Force node_modules
 npm install ..\..\bare-fs
 npm run probe
 ```
