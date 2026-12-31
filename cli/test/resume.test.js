@@ -130,13 +130,19 @@ function drop (sourcePath, outputDir, { sender = {}, receiver = {} } = {}) {
 
 // A drop whose connection is cut once the receiver has `after` bytes: the
 // dead hole punch, the laptop lid, the process that was killed.
+//
+// The receiver's end is the one cut, because that also drops what is
+// queued there. duplexPair never holds a sender back, so on a slow disk
+// the whole file can be queued before `after` bytes are written, and
+// cutting the sender's end then lets the transfer finish (seen in CI on
+// Windows, 2026-12-31).
 async function interruptedDrop (sourcePath, outputDir, after) {
   /** @type {any} */
   let cut = null
   const d = drop(sourcePath, outputDir, {
     receiver: { onProgress: ({ bytes }) => { if (bytes >= after && cut) { cut.destroy(); cut = null } } }
   })
-  cut = d.txSocket
+  cut = d.rxSocket
   return { sent: await d.sent, received: await d.received }
 }
 
@@ -604,7 +610,7 @@ test('a cancel discards the partial, and so does an interruption where resume wa
       sender: { caps: [] },
       receiver: { caps: [], onProgress: ({ bytes }) => { if (bytes >= MiB && cut) { cut.destroy(); cut = null } } }
     })
-    cut = d.txSocket
+    cut = d.rxSocket // not the sender's end: see interruptedDrop
     const received = await d.received
     assert.equal(received.error.code, 'ERR_CONNECTION')
     assert.deepEqual(await fs.promises.readdir(outputDir), [])
