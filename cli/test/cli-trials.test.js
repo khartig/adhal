@@ -327,7 +327,8 @@ test('two drivers against a testnet agree on every trial, in both receive modes'
       assert.equal(r.exit, 0)
       assert.equal(r.sha256, sha)
       assert.deepEqual(r.contract, [])
-      assert.ok(r.connectedMs >= 0 && r.completedMs >= r.connectedMs)
+      assert.ok(r.connectedMs >= 0 && r.completedMs >= r.connectedMs,
+        `connectedMs ${r.connectedMs}, completedMs ${r.completedMs}: ${JSON.stringify(r)}`)
       assert.ok(r.path && r.path.packetsReceived > 0, `the transport counters are recorded: ${JSON.stringify(r.path)}`)
     }
     for (const r of rxJson.results) {
