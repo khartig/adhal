@@ -412,10 +412,13 @@ The order from here:
 8. **Done: 0.2.3**, the engine under Bare, which the desktop app's worker
    needs. Its notes are `docs/releases/0.2.3.md`. What was run, and what
    is still open, is in [`ARCHITECTURE.md`](ARCHITECTURE.md), Under Bare.
-9. **Now: 0.2.4**, two fixes found while building the desktop app: large
+9. **Done: 0.2.4**, two fixes found while building the desktop app: large
    files can be sent under Bare, and a sender notices a receiver that leaves
-   before the offer. Its notes are `docs/releases/0.2.4.md`. Beside it, the
-   macOS and Linux desktop app, macOS first, in a repository of its own.
+   before the offer. Its notes are `docs/releases/0.2.4.md`.
+10. **Now: 0.2.5**, the word list as an entry point of its own, so an app
+    can check a code as it is typed. Its notes are
+    `docs/releases/0.2.5.md`. Beside it, the macOS and Linux desktop app,
+    macOS first, in a repository of its own.
 
 Adhal still depends on none of this: `--relay` takes any blind-relay
 key (§3).
