@@ -774,6 +774,21 @@ function openFds () {
   return null
 }
 
+// The count to compare against. A receive that succeeded resolves once its
+// file is published, which can be before its stream has closed the
+// descriptor, so an earlier test's can still be open here. Counted then,
+// its close looks like a mismatch (seen in CI, 2026-12-31). So this waits
+// until the count has held for 200 ms.
+async function settledFds () {
+  let count = openFds()
+  for (let held = 0, waited = 0; held < 200 && waited < 5000; held += 20, waited += 20) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const now = openFds()
+    if (now !== count) { count = now; held = 0 }
+  }
+  return count
+}
+
 // The prototype every fs.promises FileHandle shares, for the tests that
 // slow or fail one of its methods.
 async function fileHandlePrototype () {
@@ -1021,7 +1036,7 @@ test('an offer that ends while its partial is reopened or kept closes every desc
     ['a CANCEL right behind the PREFIX', (tx) => { tx.send(TYPE_PREFIX, prefix); tx.send(TYPE_CANCEL, cancelBody('wrong file')) }]
   ])) {
     await fs.promises.writeFile(partPath, body.subarray(0, MiB))
-    const before = openFds()
+    const before = await settledFds()
     const { peer, tx, received } = receiverUnderTest(outputDir)
     tx.send(TYPE_MANIFEST, manifest)
     await until(() => accepts(tx.received).length === 1, 'the proposal')
@@ -1033,7 +1048,7 @@ test('an offer that ends while its partial is reopened or kept closes every desc
 
   // And the partial an interrupted transfer keeps.
   await fs.promises.rm(partPath)
-  const before = openFds()
+  const before = await settledFds()
   const { peer, tx, received } = receiverUnderTest(outputDir)
   tx.send(TYPE_MANIFEST, manifest)
   await until(() => accepts(tx.received).length === 1, 'the answer')
