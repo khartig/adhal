@@ -35,7 +35,7 @@ const {
   NAMEPLATE_ENTROPY_BITS,
   SECRET_ENTROPY_BITS
 } = require('@ad-hal/engine')
-const { WORDS, INDEX } = require('../../engine/src/wordlist')
+const { WORDS } = require('@ad-hal/engine/wordlist')
 const { renderQr, ECC_LEVEL, QUIET_ZONE } = require('../src/qr')
 const { resolveCode } = require('@ad-hal/engine')
 
@@ -97,6 +97,8 @@ function matrixFromRender (text) {
   return rows
 }
 
+const INDEX = new Map(WORDS.map((word, i) => [word, i]))
+
 test('a generated code is five words from the EFF list and is already canonical', () => {
   for (let i = 0; i < 200; i++) {
     const code = generateCode()
@@ -138,6 +140,30 @@ test('the wordlist is the vendored EFF large list, minus the four hyphenated wor
   // only the secret's ~38.8 are load-bearing.
   assert.ok(Math.abs(NAMEPLATE_ENTROPY_BITS - 25.85) < 0.01, `nameplate entropy was ${NAMEPLATE_ENTROPY_BITS}`)
   assert.ok(Math.abs(SECRET_ENTROPY_BITS - 38.77) < 0.01, `secret entropy was ${SECRET_ENTROPY_BITS}`)
+})
+
+test('the wordlist entry point loads alone, and exports only a frozen list', async () => {
+  // A separate process, because this one has already loaded the engine.
+  const { stdout } = await promisify(execFile)(process.execPath, ['-e', `
+    const list = require('@ad-hal/engine/wordlist')
+    console.log(JSON.stringify({
+      exports: Object.keys(list),
+      count: list.WORDS.length,
+      frozen: Object.isFrozen(list.WORDS),
+      modules: Object.keys(require.cache).length
+    }))
+  `], { cwd: __dirname })
+  assert.deepEqual(JSON.parse(stdout), {
+    exports: ['WORDS'], count: 7772, frozen: true, modules: 1
+  })
+})
+
+test('no word starts another, so a UI can move on as soon as one matches', () => {
+  // In sorted order, a word that starts any other also starts the next one.
+  const sorted = [...WORDS].sort()
+  for (let i = 1; i < sorted.length; i++) {
+    assert.ok(!sorted[i].startsWith(sorted[i - 1]), `"${sorted[i - 1]}" starts "${sorted[i]}"`)
+  }
 })
 
 test('every input style a code arrives in resolves to one canonical form and one topic', () => {

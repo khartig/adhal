@@ -910,7 +910,10 @@ zestfully zesty zigzagged zipfile zipping zippy zips zit zodiac zombie
 zone zoning zookeeper zoologist zoology zoom
 `.trim().split(/\s+/)
 
-// Word -> index, for parsing. Built once at load; 7772 entries.
-const INDEX = new Map(WORDS.map((word, i) => [word, i]))
+// Applications load this file directly, as '@ad-hal/engine/wordlist', to
+// check words as they are typed. So it requires nothing, which lets a UI
+// that cannot load the engine's native modules use it, and the list is
+// frozen, because generateCode draws from this same array.
+Object.freeze(WORDS)
 
-module.exports = { WORDS, INDEX }
+module.exports = { WORDS }

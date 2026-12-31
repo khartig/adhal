@@ -1,7 +1,11 @@
 'use strict'
 
 const { runtime } = require('./runtime')
-const { WORDS, INDEX } = require('./wordlist')
+const { WORDS } = require('./wordlist')
+
+// For parsing. Kept here rather than exported beside WORDS: freezing a Map
+// does not stop its entries from being changed.
+const WORD_SET = new Set(WORDS)
 
 // The drop code: five words, and a QR encoding of the same payload.
 //
@@ -162,7 +166,7 @@ function parseCode (input) {
   // off another device's screen, so "word 3 is not in the list" is the
   // difference between a one-character fix and retyping the whole thing.
   words.forEach((word, i) => {
-    if (!INDEX.has(word)) {
+    if (!WORD_SET.has(word)) {
       throw new Error(`word ${i + 1} of ${WORD_COUNT}, "${word}", is not in the word list`)
     }
   })

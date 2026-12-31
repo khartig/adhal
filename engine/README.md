@@ -28,7 +28,14 @@ uses are:
   ([`LAN-DISCOVERY.md`](https://github.com/khartig/adhal/blob/main/docs/LAN-DISCOVERY.md));
 - `sendFile` or `sendStream`, and `receiveFile` followed by
   `closeAfterResult`, for the transfer;
-- `displayName`, for showing a peer's file name safely.
+- `displayName`, for showing a peer's file name safely;
+- `WORDS`, from `@ad-hal/engine/wordlist`, for checking words as they are
+  typed. It is a frozen array of the 7,772 lowercase words a code is made
+  of, and no word starts another. That file loads nothing else, so a UI
+  that cannot load the engine can use it. Still check the finished code
+  with `resolveCode`. The list is EFF's, under
+  [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/), so an
+  application that ships it has to credit EFF.
 
 The reference callers are the CLI's
 [`swarm-send.js`](https://github.com/khartig/adhal/blob/main/cli/src/swarm-send.js)
